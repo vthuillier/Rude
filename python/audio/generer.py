@@ -3,7 +3,8 @@
 Entrée : une demande JSON sur stdin. Sortie : un JSON sur la sortie standard ; tout le reste va sur stderr.
 Un refus attendu rend {"erreur": …, "aide": …} ; une panne fait sortir avec un code non nul.
 
-  voix     {sortie, texte, voix, langue, style?, graine, modele, modeleCalage} -> {duree, frequence, mots}
+  voix     {sortie, texte, voix, langue, style?, reference?, graine, modele, modeleCalage} -> {duree, frequence, mots}
+           (reference : {audio, texte}, extrait d'un locuteur natif et ce qu'il y dit ; `modele` est alors un Qwen3-TTS Base)
   calage   {audio, texte, langue, modeleCalage}                                -> {duree, mots}
   musique  {sortie, prompt (en anglais), duree, graine, modele}                -> {duree, frequence, crete}
            (crete : avant mise à niveau ; le fichier est ramené à -1 dBFS)
@@ -159,10 +160,19 @@ def synthetiser(demande):
 
     mx.set_cache_limit(int(0.5e9))  # sinon le cache MLX garde plusieurs Go après chaque décodage
     modele = load_model(demande["modele"])
-    voix = demande["voix"]
-    connues = [v.lower() for v in modele.get_supported_speakers()]
-    if voix.lower() not in connues:
-        raise Refus(f"Voix inconnue : {voix}", f"Voix : {', '.join(connues)}")
+    reference = demande.get("reference")
+    if reference:
+        # Voix française native : le modèle Base reprend le timbre et l'accent d'un enregistrement de corpus.
+        from mlx_audio.utils import load_audio
+
+        timbre = {"ref_audio": load_audio(reference["audio"], sample_rate=modele.sample_rate),
+                  "ref_text": reference["texte"]}
+    else:
+        voix = demande["voix"]
+        connues = [v.lower() for v in modele.get_supported_speakers()]
+        if voix.lower() not in connues:
+            raise Refus(f"Voix inconnue : {voix}", f"Voix : {', '.join(connues)}")
+        timbre = {"voice": voix, "instruct": demande.get("style") or None}
     langue = LANGUES[demande["langue"]]
     graine = int(demande["graine"])
     frequence = modele.sample_rate
@@ -176,7 +186,7 @@ def synthetiser(demande):
         for essai in range(3):
             mx.random.seed(graine + i + essai * 1000)
             resultats = list(modele.generate(
-                text=texte, voice=voix, instruct=demande.get("style") or None,
+                text=texte, **timbre,
                 lang_code=langue, max_tokens=plafond, split_pattern="", verbose=False,
                 # Décodage au fil de l'eau : même son, bien moins de mémoire que d'un bloc.
                 stream=True, streaming_interval=2.0,

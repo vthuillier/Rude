@@ -9,7 +9,7 @@ export interface Config {
   ollama: { url: string; modeleTraduction: string };
   obs: { url: string; application: string };
   blender: string;
-  modeles: { voix: string; calage: string; musique: string; bruitage: string; trois_d: string; whisper: string };
+  modeles: { voix: string; voixFr: string; calage: string; musique: string; bruitage: string; trois_d: string; trois_d_fin: string; trois_d_fin_revision: string; whisper: string };
   formats: Record<string, { largeur: number; hauteur: number; ips: number }>;
 }
 

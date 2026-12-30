@@ -9,10 +9,32 @@ import { ecrireFiche, lireProjet, nouveauMedia, type Media } from '../noyau/proj
 import type { Fiche, Mot } from '../noyau/types.ts';
 import { avecVerrou } from '../noyau/verrou.ts';
 
-/** Les neuf voix de Qwen3-TTS CustomVoice. Aucune n'est française de naissance ; toutes parlent français. */
-export const VOIX: Record<string, string> = {
-  aiden: 'homme, clair et posé (natif anglais) : voix masculine par défaut',
-  serena: 'femme, douce et chaleureuse (native chinoise) : voix féminine par défaut',
+export const VOIX_PAR_DEFAUT = { fr: 'antoine', autres: 'aiden' } as const;
+const DOSSIER_REFERENCES = join(RACINE, 'python/audio/voix');
+
+/**
+ * Voix françaises de naissance : le modèle Qwen3-TTS Base reprend le timbre et l'accent d'un extrait de corpus public
+ * (python/audio/voix/<nom>.wav, et ce qui y est dit). Origine et licence : docs/LICENCES.md.
+ */
+const NATIVES: Record<string, { description: string; texte: string }> = {
+  antoine: {
+    description: 'homme, français natif, vif et expressif : voix par défaut en français',
+    texte: 'Je vous le répète, dans les conditions où vous êtes, je crains que ce ne soit difficile.',
+  },
+  claire: {
+    description: 'femme, française native, nette et posée (voix professionnelle) : voix féminine en français',
+    texte: 'Ces choix ont un objectif, une priorité : assurer les conditions de notre indépendance.',
+  },
+  louis: {
+    description: 'homme, français natif, grave et calme, ton documentaire',
+    texte: 'Tout le monde sait que les poissons forment la quatrième et dernière classe de l’embranchement des vertébrés.',
+  },
+};
+
+/** Les neuf voix de Qwen3-TTS CustomVoice : aucune n'est née française, à garder pour les autres langues. */
+const ETRANGERES: Record<string, string> = {
+  aiden: 'homme, clair et posé (natif anglais) : voix par défaut hors français',
+  serena: 'femme, douce et chaleureuse (native chinoise) : voix féminine hors français',
   ryan: 'homme, dynamique et rythmé, débit rapide (natif anglais)',
   dylan: 'homme jeune (natif pékinois)',
   eric: 'homme vif, débit lent (natif sichuanais)',
@@ -21,7 +43,37 @@ export const VOIX: Record<string, string> = {
   ono_anna: 'femme enjouée, aiguë (native japonaise)',
   sohee: 'femme chaleureuse (native coréenne)',
 };
-export const VOIX_PAR_DEFAUT = 'aiden';
+
+export const VOIX: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(NATIVES).map(([nom, v]) => [nom, v.description])),
+  ...ETRANGERES,
+};
+
+export interface ChoixVoix {
+  voix: string;
+  modele: string;
+  /** Présente pour les voix françaises : l'extrait à imiter et son texte. */
+  reference?: { audio: string; texte: string };
+}
+
+/** Le moteur découle de la voix, et la voix par défaut de la langue. Aucun modèle n'est chargé ici. */
+export function choisirVoix({ voix, langue, style }: { voix?: string; langue: string; style?: string }): ChoixVoix {
+  const nom = (voix ?? (langue === 'fr' ? VOIX_PAR_DEFAUT.fr : VOIX_PAR_DEFAUT.autres)).toLowerCase();
+  if (!Object.hasOwn(VOIX, nom)) throw new ErreurRude(`Voix inconnue : ${voix}`, `Voix : ${Object.keys(VOIX).join(', ')}`);
+  const { modeles } = lireConfig();
+  const native = Object.hasOwn(NATIVES, nom) ? NATIVES[nom] : undefined;
+  if (!native) return { voix: nom, modele: modeles.voix };
+  if (langue !== 'fr') {
+    throw new ErreurRude(`La voix ${nom} ne parle que français (langue demandée : ${langue})`,
+      `Pour cette langue : ${Object.keys(ETRANGERES).join(', ')}`);
+  }
+  if (style) {
+    throw new ErreurRude(`La voix ${nom} ne suit pas de consigne de style : son ton est celui de son enregistrement d'origine`,
+      'Retirer --style, ou choisir une voix Qwen (aiden, serena…), qui parle français avec un accent.');
+  }
+  return { voix: nom, modele: modeles.voixFr, reference: { audio: join(DOSSIER_REFERENCES, `${nom}.wav`), texte: native.texte } };
+}
+
 /** Limite de Stable Audio 3 small, en secondes. */
 export const DUREE_MAX = 120;
 
@@ -64,16 +116,19 @@ const nouvelleGraine = () => randomInt(1, 2 ** 31);
 
 export async function genererVoix(
   nom: string,
-  { texte, voix = VOIX_PAR_DEFAUT, langue, style, fichier, graine = nouvelleGraine() }:
+  { texte, voix, langue, style, fichier, graine = nouvelleGraine() }:
     { texte: string; voix?: string; langue?: string; style?: string; fichier: string; graine?: number },
 ): Promise<Media> {
   if (!/[\p{L}\p{N}]/u.test(texte)) throw new ErreurRude('Texte vide : rien à dire');
-  const speaker = voix.toLowerCase();
-  if (!Object.hasOwn(VOIX, speaker)) throw new ErreurRude(`Voix inconnue : ${voix}`, `Voix : ${Object.keys(VOIX).join(', ')}`);
   const dite = langue ?? lireProjet(nom).langue;
-  const { voix: modele, calage: modeleCalage } = lireConfig().modeles;
-  const demande = { texte, voix: speaker, langue: dite, ...(style ? { style } : {}), graine };
-  return produire(nom, 'voix', fichier, { ...demande, modele, modeleCalage }, { graine, demande: { ...demande, modele }, texte, langue: dite });
+  const choix = choisirVoix({ voix, langue: dite, style });
+  const modeleCalage = lireConfig().modeles.calage;
+  const demande = { texte, voix: choix.voix, langue: dite, ...(style ? { style } : {}), graine };
+  return produire(
+    nom, 'voix', fichier,
+    { ...demande, modele: choix.modele, modeleCalage, ...(choix.reference ? { reference: choix.reference } : {}) },
+    { graine, demande: { ...demande, modele: choix.modele }, texte, langue: dite },
+  );
 }
 
 async function genererSon(

@@ -12,7 +12,7 @@ after(() => rmSync(dossier, { recursive: true, force: true }));
 
 const { creerProjet, lireFiche } = await import('../src/noyau/projet.ts');
 const { lancer } = await import('../src/noyau/processus.ts');
-const { genererVoix, genererMusique, genererBruitage } = await import('../src/generation/son.ts');
+const { genererVoix, genererMusique, genererBruitage, VOIX_PAR_DEFAUT } = await import('../src/generation/son.ts');
 const { transcrire, traduire } = await import('../src/langue/index.ts');
 
 const PROJET = 'reel';
@@ -31,6 +31,7 @@ async function niveaux(chemin: string) {
 test('voix française : le texte est dit, les mots sont calés, la graine reproduit', options, async () => {
   const media = await genererVoix(PROJET, { texte: TEXTE, fichier: 'voix', graine: 11 });
   const fiche = lireFiche(media.chemin)!;
+  assert.equal(fiche.demande!.voix, VOIX_PAR_DEFAUT.fr, 'en français, la voix par défaut doit être native');
   const mots = fiche.mots!;
   assert.equal(mots.map((m) => m.texte).join(' '), TEXTE);
   let precedent = 0;
@@ -56,6 +57,20 @@ test('voix française : le texte est dit, les mots sont calés, la graine reprod
 
   const t = await traduire(PROJET, { vers: 'en', source: r.fichier });
   assert.equal(t.segments.length, r.segments.length);
+});
+
+// L'ancienne voix lisait certaines phrases françaises à l'anglaise. La mesure d'accent (reconnaissance de phonèmes,
+// 2,5 Go et PyTorch) n'est pas embarquée : on vérifie ici que les phrases qui la faisaient déraper sont bien entendues.
+test('voix françaises : les phrases pièges sont dites en français, sigles et nombres compris', options, async () => {
+  const PIEGES = 'Les sous-titres suivent chaque mot, et se traduisent. Alors, on tourne quoi, maintenant ? La SNCF a vendu 2 500 billets en 1998.';
+  for (const voix of ['antoine', 'claire']) {
+    const media = await genererVoix(PROJET, { texte: PIEGES, voix, fichier: `pieges-${voix}`, graine: 11 });
+    const r = await transcrire(PROJET, { source: media.source, langue: 'fr' });
+    const entendus = new Set(normaliser(r.segments.map((s) => s.texte).join(' ').replace(/(\d)\s(\d{3})/g, '$1$2')));
+    const attendus = normaliser(PIEGES.replace('2 500', '2500'));
+    const manquants = attendus.filter((m) => !entendus.has(m));
+    assert.ok(manquants.length <= 2, `${voix} : mots non entendus : ${manquants.join(', ')}`);
+  }
 });
 
 for (const [titre, generer, prompt, duree] of [

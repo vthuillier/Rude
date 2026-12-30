@@ -100,7 +100,7 @@ export async function docteur(): Promise<{ ok: boolean; points: Point[] }> {
     }],
     ['Environnement audio', () => environnement('python/audio', ['mlx_audio', 'soundfile'])],
     ['Environnement 3D', () => environnement('python/trois_d', ['torch', 'transformers', 'trimesh'])],
-    ...(['voix', 'calage', 'musique', 'bruitage', 'trois_d'] as const).map(
+    ...(['voix', 'voixFr', 'calage', 'musique', 'bruitage', 'trois_d'] as const).map(
       (c): [string, () => Resultat] => [`Modèle ${c}`, () => etatModele(config.modeles[c])]),
     ['Draw Things', async () => ((await portOuvert(config.drawThings))
       ? bon(`gRPC ouvert sur ${config.drawThings}`)

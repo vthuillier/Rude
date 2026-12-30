@@ -6,10 +6,13 @@
   "blender": "/Applications/Blender.app/Contents/MacOS/Blender",
   "modeles": {
     "voix": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit",
+    "voixFr": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit",
     "calage": "mlx-community/Qwen3-ForcedAligner-0.6B-8bit",
     "musique": "mlx-community/stable-audio-3-small-music",
     "bruitage": "mlx-community/stable-audio-3-small-sfx",
     "trois_d": "stabilityai/TripoSR",
+    "trois_d_fin": "VAST-AI/TripoSG",
+    "trois_d_fin_revision": "2c1c516d22d58db486a058d98d31bb6177344e06",
     "whisper": "modeles/whisper/ggml-large-v3-turbo-q5_0.bin"
   },
   "formats": {

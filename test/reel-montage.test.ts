@@ -34,7 +34,7 @@ test('prise ratée, « euh », silences et bruit : le montage final ne garde que
     ['Merci, et à très bientôt !', 1.0],
   ];
   const voix: string[] = [];
-  for (const [i, [texte]] of morceaux.entries()) voix.push((await genererVoix('prise', { texte, fichier: `v${i}`, voix: 'serena', graine: 11 + i })).chemin);
+  for (const [i, [texte]] of morceaux.entries()) voix.push((await genererVoix('prise', { texte, fichier: `v${i}`, voix: 'claire', graine: 11 + i })).chemin);
 
   const prise = join(dossier, 'Ma prise d’essai.mov');
   const chaines = voix.map((_, i) => `[${i + 1}:a]aresample=48000,apad=pad_dur=${morceaux[i]![1]}[a${i}]`);
