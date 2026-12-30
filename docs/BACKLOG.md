@@ -16,7 +16,7 @@
 - [x] G4 Image vers 3D, scène Blender
 - [x] L1 Transcription, sous-titres SRT et VTT
 - [x] L2 Traduction
-- [ ] C1 OBS : profil et pilotage prêts ; reste à activer le serveur WebSocket et à essayer une vraie capture d'écran
+- [x] C1 Capture d’écran avec OBS : serveur WebSocket activé, vraie capture faite (image et son de l’ordinateur)
 - [x] Q1 `rude docteur`, `rude controler`
 
 ## Lot 2 : assemblage

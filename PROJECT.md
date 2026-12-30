@@ -9,7 +9,7 @@ Permettre à Claude Code de créer des vidéos pour diverses plateforme, avec de
 - Claude Code CLI : Agent IA
 - ../atelier : Projet permettant de générer des images en utilisant Ollama et Draw Things
 - *A trouver* : Transformateur d'image en modèle 3d
-- OBS Studio `à installer et configurer`
+- OBS Studio `installé et configuré`
 - Tout autre outil *installable ici sur mac mini m6 16go (stocker sur le ssd externe pas interne)*
 
 ## Qui suis-je
