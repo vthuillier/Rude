@@ -4,6 +4,7 @@
 Valentin ─▶ Claude Code ─▶ rude (Node 26) ─┬─ generation/ ─▶ Atelier (import) ─▶ Draw Things
                                           │              ─▶ python/audio (mlx-audio)
                                           │              ─▶ python/trois_d (TripoSR) ─▶ Blender
+                                          │              ─▶ effet/ (three.js, WebGPU, processus à part)
                                           ├─ montage/    ─▶ natif/ (Swift), python/audio, python/rythme (librosa)
                                           ├─ langue/     ─▶ whisper.cpp, Ollama
                                           ├─ capture/    ─▶ OBS (WebSocket)
@@ -21,6 +22,7 @@ src/noyau/          types, configuration, projets, validation, processus, verrou
 src/rendu/          moteur d'images, texte, animations, effets, mixage, encodage
 src/montage/        rushes : import, analyse, coupe, nettoyage ; rythme d'un son
 src/generation/     images, clips, 3D, voix, musique, bruitages
+src/effet/          moteur three.js de `rude effet`
 src/langue/         transcription, sous-titres, traduction
 src/capture/        OBS
 src/controle/       état de la machine, contrôle du fichier rendu
@@ -30,7 +32,8 @@ python/rythme/      environnement isolé : tempo, temps, énergie par bande
 blender/            scène 3D animée
 natif/              détourage Swift
 polices/            polices libres
-exemples/           modules à copier dans un projet : calques `code`
+exemples/           modules à copier dans un projet : calques `code`, effets three.js
+prototypes/         essais isolés, hors de `rude`
 test/               tests, stockage temporaire
 projets/<nom>/      projet.json, medias/, soustitres/, rendus/
 modeles/, outils/, .cache/   lourds, hors de git
@@ -47,6 +50,6 @@ modeles/, outils/, .cache/   lourds, hors de git
 
 ## Dépendances entre modules
 
-`cli` dépend de tout ; `rendu`, `generation`, `langue`, `capture` et `controle` ne dépendent que de `noyau`.
+`cli` dépend de tout ; `rendu`, `generation`, `langue`, `capture` et `controle` ne dépendent que de `noyau`. Exceptions : `rendu` et `generation/effet.ts` lisent les analyses de rythme par `montage/rythme.ts` ; `effet/` reprend de `rendu` les polices, `sonA` et l'alias `rude/anime`.
 
 Les modules des calques `code` importent anime.js par `rude/anime`, résolu par `src/rendu/alias.ts`. `infos.son` est calculé à chaque image depuis l'analyse et l'instant, sans état : le rendu reste reproductible. `rude rendre` ne lance jamais l'analyse ; il s'arrête avec la commande à lancer si elle manque ou si le son a changé.

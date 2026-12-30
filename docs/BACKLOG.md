@@ -41,7 +41,10 @@
 - [x] A1 `rude rythme` et `infos.son` dans les calques `code`
 - [x] A2 Bloom et vignette sur tout le cadre
 - [x] A3 anime.js dans les calques `code` (`rude/anime`)
+- [x] A4 Prototype three.js comparé à Blender (`prototypes/three/`)
 - [x] A5 Démo qui réunit les quatre (`projets/demo-rythme`)
+- [x] A6 `rude effet` : three.js pour particules, shaders et fonds, avec transparence et écoute du son
+- [x] A7 Démo `projets/demo-effets` : galaxie, mot en particules, renard Blender sur décor réactif
 
 ## À vérifier
 - [ ] Calage sur la musique : regarder et écouter `demo-rythme` et `demo-effets` ; essayer un morceau au tempo irrégulier
@@ -54,6 +57,7 @@
 - [ ] `scripts/installer.sh` : jamais exécuté en entier
 
 ## Plus tard
+- [ ] `rude effet` : modèles .glb, si l'attente de Blender devient gênante
 - [ ] Suivi du cadre sur deux visages (`cadreVisage` ne suit que le principal ; décalage réglé à la main dans `rush-tel`)
 - [ ] 3D : gros plans plus nets, calcul plus court que 15 à 25 min
 - [ ] Verrou : servir les demandes dans leur ordre d'arrivée

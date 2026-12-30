@@ -37,6 +37,14 @@ function nombreRequis(o: Valeurs, cle: string): number {
   return nombre(o, cle)!;
 }
 /** Retire les options absentes, pour laisser jouer les valeurs par défaut des modules. */
+function parametresDe(o: Valeurs): Record<string, unknown> | undefined {
+  const brut = texte(o, 'parametres');
+  if (brut === undefined) return undefined;
+  let lu: unknown;
+  try { lu = JSON.parse(brut); } catch { /* refusé juste après */ }
+  if (typeof lu !== 'object' || lu === null || Array.isArray(lu)) throw new ErreurRude('--parametres attend un objet JSON', 'Exemple : --parametres \'{"mot":"OK"}\'');
+  return lu as Record<string, unknown>;
+}
 const sansVide = <O extends object>(o: O) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof O]: Exclude<O[K], undefined> };
 
 const COMMANDES: Record<string, Commande> = {
@@ -133,6 +141,15 @@ const COMMANDES: Record<string, Commande> = {
       });
       return (await import('./generation/trois_d.ts')).scene3d(nom!, demande as Demande);
     },
+  },
+  effet: {
+    usage: 'effet <projet> --script effet.mjs --duree 4 [--transparent] [--son <id de piste> --debut 3.5] [--parametres \'{"mot":"OK"}\'] [--fichier nom] [--t 0,1,2]', aide: 'Particules, shaders et fonds animés avec three.js ; --t : aperçu de ces instants', args: 1,
+    options: { script: T, duree: T, transparent: B, son: T, debut: T, parametres: T, fichier: T, largeur: T, hauteur: T, ips: T, t: T },
+    faire: async ([nom], o) => (await import('./generation/effet.ts')).effet(nom!, sansVide({
+      script: requis(o, 'script'), duree: nombreRequis(o, 'duree'), transparent: o.transparent === true ? true : undefined, son: texte(o, 'son'), debut: nombre(o, 'debut'),
+      parametres: parametresDe(o), fichier: texte(o, 'fichier'), largeur: nombre(o, 'largeur'), hauteur: nombre(o, 'hauteur'), ips: nombre(o, 'ips'),
+      instants: texte(o, 't')?.split(',').map(Number),
+    })),
   },
   voix: {
     usage: 'voix <projet> --texte "…" --fichier nom [--voix …] [--langue fr] [--style "…"]', aide: 'Voix off avec calage au mot ; `rude voix --liste` montre les voix', args: 0,

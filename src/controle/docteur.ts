@@ -1,4 +1,5 @@
 // État de la machine : ce qui marche, ce qui manque, et la commande qui répare.
+import { effetInstalle } from '../generation/effet.ts';
 import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync, statfsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { totalmem } from 'node:os';
@@ -100,6 +101,7 @@ export async function docteur(): Promise<{ ok: boolean; points: Point[] }> {
     }],
     ['Environnement audio', () => environnement('python/audio', ['mlx_audio', 'soundfile'])],
     ['Environnement rythme', () => environnement('python/rythme', ['librosa', 'soundfile'])],
+    ['three.js', () => (effetInstalle() ? bon('installé') : mauvais('three ou webgpu absent', 'npm install'))],
     ['Environnement 3D', () => environnement('python/trois_d', ['torch', 'transformers', 'trimesh'])],
     ...(['voix', 'voixFr', 'calage', 'musique', 'bruitage', 'trois_d'] as const).map(
       (c): [string, () => Resultat] => [`Modèle ${c}`, () => etatModele(config.modeles[c])]),

@@ -24,3 +24,5 @@ Aucun crédit à placer dans les vidéos.
 |---|---|---|
 | anime.js 5 | MIT | animations des calques `code` |
 | librosa | ISC | `rude rythme` |
+| three.js | MIT | `rude effet` |
+| webgpu (Dawn) | BSD 3 clauses (paquet annoncé MIT) | accès au GPU pour `rude effet` |

@@ -33,6 +33,15 @@ npm run pipeline -- --clip      # clips générés, plusieurs minutes
 
 Donne le tempo, les temps et l'énergie du son ; les calques `code` s'animent dessus. Exemples : `projets/demo-rythme/` et `exemples/cascade.mjs`. Champs `effets` (bloom, vignette) et `son` : `src/noyau/types.ts`.
 
+## Effets 3D
+
+```sh
+./bin/rude effet <projet> --script particules.mjs --duree 6 --t 0,2,4   # aperçu
+./bin/rude effet <projet> --script particules.mjs --duree 6             # vidéo
+```
+
+Particules, shaders et fonds animés avec three.js. Guide : `docs/EFFETS.md`. Démo : `projets/demo-effets/`.
+
 ## Capture d'écran avec OBS
 
 Une seule fois :
@@ -46,4 +55,4 @@ Une seule fois :
 
 ## Documents
 
-`docs/PRD.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/BACKLOG.md`. Format du montage : `src/noyau/types.ts`.
+`docs/PRD.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/BACKLOG.md`, `docs/EFFETS.md`. Format du montage : `src/noyau/types.ts`.

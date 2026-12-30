@@ -1,0 +1,342 @@
+{
+  "langue": "fr",
+  "segments": [
+    {
+      "texte": "Au départ, il n'y a qu'un point.",
+      "debut": 0.3,
+      "fin": 1.82,
+      "mots": [
+        {
+          "texte": "Au",
+          "debut": 0.3,
+          "fin": 0.46
+        },
+        {
+          "texte": "départ,",
+          "debut": 0.46,
+          "fin": 0.94
+        },
+        {
+          "texte": "il",
+          "debut": 1.02,
+          "fin": 1.18
+        },
+        {
+          "texte": "n'y",
+          "debut": 1.18,
+          "fin": 1.26
+        },
+        {
+          "texte": "a",
+          "debut": 1.26,
+          "fin": 1.3
+        },
+        {
+          "texte": "qu'un",
+          "debut": 1.34,
+          "fin": 1.5
+        },
+        {
+          "texte": "point.",
+          "debut": 1.5,
+          "fin": 1.82
+        }
+      ]
+    },
+    {
+      "texte": "Et puis, un battement.",
+      "debut": 2.1,
+      "fin": 3.38,
+      "mots": [
+        {
+          "texte": "Et",
+          "debut": 2.1,
+          "fin": 2.26
+        },
+        {
+          "texte": "puis,",
+          "debut": 2.26,
+          "fin": 2.66
+        },
+        {
+          "texte": "un",
+          "debut": 2.74,
+          "fin": 2.9
+        },
+        {
+          "texte": "battement.",
+          "debut": 2.9,
+          "fin": 3.38
+        }
+      ]
+    },
+    {
+      "texte": "Trois cent mille particules,",
+      "debut": 4.5,
+      "fin": 6.02,
+      "mots": [
+        {
+          "texte": "Trois",
+          "debut": 4.5,
+          "fin": 4.82
+        },
+        {
+          "texte": "cent",
+          "debut": 4.82,
+          "fin": 5.06
+        },
+        {
+          "texte": "mille",
+          "debut": 5.06,
+          "fin": 5.3
+        },
+        {
+          "texte": "particules,",
+          "debut": 5.3,
+          "fin": 6.02
+        }
+      ]
+    },
+    {
+      "texte": "qui dansent sur la musique.",
+      "debut": 6.26,
+      "fin": 7.62,
+      "mots": [
+        {
+          "texte": "qui",
+          "debut": 6.26,
+          "fin": 6.42
+        },
+        {
+          "texte": "dansent",
+          "debut": 6.42,
+          "fin": 6.74
+        },
+        {
+          "texte": "sur",
+          "debut": 6.74,
+          "fin": 7.06
+        },
+        {
+          "texte": "la",
+          "debut": 7.06,
+          "fin": 7.14
+        },
+        {
+          "texte": "musique.",
+          "debut": 7.14,
+          "fin": 7.62
+        }
+      ]
+    },
+    {
+      "texte": "Elles se cherchent,",
+      "debut": 8.2,
+      "fin": 9.08,
+      "mots": [
+        {
+          "texte": "Elles",
+          "debut": 8.2,
+          "fin": 8.36
+        },
+        {
+          "texte": "se",
+          "debut": 8.36,
+          "fin": 8.44
+        },
+        {
+          "texte": "cherchent,",
+          "debut": 8.44,
+          "fin": 9.08
+        }
+      ]
+    },
+    {
+      "texte": "elles s'assemblent,",
+      "debut": 9.64,
+      "fin": 10.52,
+      "mots": [
+        {
+          "texte": "elles",
+          "debut": 9.64,
+          "fin": 9.72
+        },
+        {
+          "texte": "s'assemblent,",
+          "debut": 9.72,
+          "fin": 10.52
+        }
+      ]
+    },
+    {
+      "texte": "et elles dessinent ton idée.",
+      "debut": 10.92,
+      "fin": 12.34,
+      "mots": [
+        {
+          "texte": "et",
+          "debut": 10.92,
+          "fin": 11.08
+        },
+        {
+          "texte": "elles",
+          "debut": 11.08,
+          "fin": 11.24
+        },
+        {
+          "texte": "dessinent",
+          "debut": 11.24,
+          "fin": 11.72
+        },
+        {
+          "texte": "ton",
+          "debut": 11.72,
+          "fin": 11.96
+        },
+        {
+          "texte": "idée.",
+          "debut": 11.96,
+          "fin": 12.34
+        }
+      ]
+    },
+    {
+      "texte": "Derrière, un décor vivant.",
+      "debut": 13.7,
+      "fin": 15.22,
+      "mots": [
+        {
+          "texte": "Derrière,",
+          "debut": 13.7,
+          "fin": 14.26
+        },
+        {
+          "texte": "un",
+          "debut": 14.34,
+          "fin": 14.5
+        },
+        {
+          "texte": "décor",
+          "debut": 14.5,
+          "fin": 14.82
+        },
+        {
+          "texte": "vivant.",
+          "debut": 14.82,
+          "fin": 15.22
+        }
+      ]
+    },
+    {
+      "texte": "Devant, un personnage en trois dimensions.",
+      "debut": 16.02,
+      "fin": 17.78,
+      "mots": [
+        {
+          "texte": "Devant,",
+          "debut": 16.02,
+          "fin": 16.5
+        },
+        {
+          "texte": "un",
+          "debut": 16.5,
+          "fin": 16.54
+        },
+        {
+          "texte": "personnage",
+          "debut": 16.54,
+          "fin": 17.06
+        },
+        {
+          "texte": "en",
+          "debut": 17.06,
+          "fin": 17.14
+        },
+        {
+          "texte": "trois",
+          "debut": 17.14,
+          "fin": 17.3
+        },
+        {
+          "texte": "dimensions.",
+          "debut": 17.3,
+          "fin": 17.78
+        }
+      ]
+    },
+    {
+      "texte": "Tout est né ici, sur un seul Mac.",
+      "debut": 18.8,
+      "fin": 21.44,
+      "mots": [
+        {
+          "texte": "Tout",
+          "debut": 18.8,
+          "fin": 19.04
+        },
+        {
+          "texte": "est",
+          "debut": 19.04,
+          "fin": 19.44
+        },
+        {
+          "texte": "né",
+          "debut": 19.44,
+          "fin": 19.48
+        },
+        {
+          "texte": "ici,",
+          "debut": 19.48,
+          "fin": 19.92
+        },
+        {
+          "texte": "sur",
+          "debut": 20.24,
+          "fin": 20.56
+        },
+        {
+          "texte": "un",
+          "debut": 20.64,
+          "fin": 20.8
+        },
+        {
+          "texte": "seul",
+          "debut": 20.8,
+          "fin": 21.04
+        },
+        {
+          "texte": "Mac.",
+          "debut": 21.04,
+          "fin": 21.44
+        }
+      ]
+    },
+    {
+      "texte": "À toi de jouer.",
+      "debut": 21.84,
+      "fin": 22.64,
+      "mots": [
+        {
+          "texte": "À",
+          "debut": 21.84,
+          "fin": 22
+        },
+        {
+          "texte": "toi",
+          "debut": 22,
+          "fin": 22.24
+        },
+        {
+          "texte": "de",
+          "debut": 22.24,
+          "fin": 22.32
+        },
+        {
+          "texte": "jouer.",
+          "debut": 22.32,
+          "fin": 22.64
+        }
+      ]
+    }
+  ]
+}

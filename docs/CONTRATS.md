@@ -25,6 +25,8 @@ etatAtelier(): Promise<{ ok, detail }>
 modele3d(nom, { image, fichier?, resolution?, qualite?: 'haute' | 'rapide', description?, graine? }): Promise<Media>   // .glb ; donner resolution choisit « rapide »
 scene3d(nom, { glb?, texte?, script?, duree, mouvement?, ambiance?, fond?, transparent?, largeur?, hauteur?, ips?, fichier?, qualite?: 'rapide' | 'standard' | 'haute', zone?: [haut, bas] }): Promise<Media>
 
+// src/generation/effet.ts ; module attendu : docs/EFFETS.md
+effet(nom, { script, duree, transparent?, son?, debut?, parametres?, largeur?, hauteur?, ips?, fichier?, instants?: number[] }): Promise<Media | { fichier }>   // instants : aperçu PNG
 
 // src/generation/son.ts
 genererVoix(nom, { texte, voix?, langue?, style?, fichier, graine? }): Promise<Media>   // la fiche contient `mots`

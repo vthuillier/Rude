@@ -1,0 +1,16 @@
+{
+  "name": "prototype-three",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gpu": "node gpu.ts",
+    "renard": "node rendre.ts renard",
+    "particules": "node rendre.ts particules",
+    "alpha": "node rendre.ts particules --transparent"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "three": "^0.188.0",
+    "webgpu": "^0.6.2"
+  }
+}
