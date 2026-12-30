@@ -36,6 +36,10 @@ const courbe = parmi('lineaire', 'douce', 'entree', 'sortie', 'rebond', 'elastiq
 const effet = parmi('fondu', 'zoom', 'rebond', 'flou', 'glisser-haut', 'glisser-bas', 'glisser-gauche', 'glisser-droite', 'balayage-droite', 'balayage-gauche', 'balayage-haut', 'balayage-bas');
 const passage = objet({ 'effet!': effet, 'duree!': nombre(0.01), courbe });
 const cles = liste(objet({ 't!': nombre(0), 'v!': nombre(), courbe }), 1);
+/** Une dose fixe, ou des clés qui la font changer dans le temps. */
+const dose = (max: number): Test => (v) =>
+  (Array.isArray(v) ? liste(objet({ 't!': nombre(0), 'v!': nombre(0, max), courbe }), 1) : nombre(0, max))(v);
+const effets = objet({ bloom: objet({ force: dose(2), seuil: nombre(0, 1), rayon: nombre(0.005, 0.2) }), vignette: dose(1) });
 const contour = objet({ 'couleur!': texte, 'epaisseur!': fraction });
 const vue = objet({ 'zoom!': nombre(1), 'x!': nombre(0, 1), 'y!': nombre(0, 1) });
 
@@ -63,7 +67,7 @@ const CALQUES: Record<string, Test> = {
     ...base, 'forme!': parmi('rectangle', 'ellipse'), 'largeur!': nombre(0), 'hauteur!': nombre(0), arrondi: nombre(0), couleur: texte, contour,
     degrade: objet({ angle: nombre(), 'couleurs!': liste(texte, 2) }),
   }),
-  code: objet({ ...base, 'module!': texte, parametres: (v) => (estObjet(v) ? null : 'objet attendu') }),
+  code: objet({ ...base, son: texte, 'module!': texte, parametres: (v) => (estObjet(v) ? null : 'objet attendu') }),
 };
 
 const SON = objet({
@@ -80,6 +84,7 @@ const PROJET = objet({
   duree: nombre(0.04), fond: texte,
   'calques!': (v) => (Array.isArray(v) ? null : 'liste attendue'),
   'sons!': (v) => (Array.isArray(v) ? null : 'liste attendue'),
+  effets,
   sousTitres: objet({
     'fichier!': texte,
     style: objet({
@@ -114,6 +119,10 @@ export function erreursDe(brut: unknown): string[] {
     const m = SON(s);
     if (m) erreurs.push(`${ou} : ${m}`);
     unique(s, ou);
+  });
+  const pistes = new Set(p.sons.map((s) => (estObjet(s) ? s.id : undefined)));
+  p.calques.forEach((c, i) => {
+    if (estObjet(c) && c.type === 'code' && typeof c.son === 'string' && !pistes.has(c.son)) erreurs.push(`${nommer(c, i, 'calques')} : son : aucune piste « ${c.son} » dans sons`);
   });
   return erreurs;
 }

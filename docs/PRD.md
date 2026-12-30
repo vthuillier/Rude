@@ -44,6 +44,8 @@ Valentin, développeur full-stack et opérateur système. Il parle à Claude Cod
 | F16 | Dérushage par le texte et assemblage, zooms, suivi du visage | oui |
 | F17 | Nettoyage de la voix, synchronisation d'un son séparé | oui |
 | F18 | Étalonnage, détourage vidéo d'une personne | oui |
+| F19 | Animations calées sur le rythme et l'énergie d'un son | oui |
+| F20 | Effets sur tout le cadre : bloom, vignette | oui |
 | F12 | Doublage dans une autre langue avec recalage du montage | plus tard |
 | F13 | Publication sur les plateformes | plus tard, jamais sans accord explicite |
 

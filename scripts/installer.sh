@@ -15,6 +15,7 @@ swiftc -O natif/personne.swift -o outils/personne
 swiftc -O natif/redresser.swift -o outils/redresser
 (cd python/audio && uv sync --frozen)
 (cd python/trois_d && uv sync --frozen)
+(cd python/rythme && uv sync --frozen)
 
 [ -d outils/TripoSR ] || git clone -q https://github.com/VAST-AI-Research/TripoSR.git outils/TripoSR
 git -C outils/TripoSR checkout -q 107cefdc244c39106fa830359024f6a2f1c78871

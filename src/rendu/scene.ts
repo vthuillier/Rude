@@ -3,6 +3,7 @@ import { createCanvas, type Canvas, type GlobalCompositeOperation, type SKRSCont
 import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import type { Calque } from '../noyau/types.ts';
 import { etatDe, type Etat } from './animation.ts';
+import { creerEffets } from './effets.ts';
 import { acteurCode, acteurForme, acteurImage, acteurTexte, acteurVideo, type Acteur, type Boite, type Cadre } from './calques.ts';
 import type { Montage } from './montage.ts';
 import { creerSousTitres } from './soustitres.ts';
@@ -16,6 +17,7 @@ export class Scene {
   #calque: Canvas | null = null;
   #flous: Canvas[] = [];
   #sousTitres: ReturnType<typeof creerSousTitres> | null;
+  #effets: ReturnType<typeof creerEffets> | null;
 
   constructor(montage: Montage) {
     const { largeur: W, hauteur: H, ips } = montage;
@@ -23,6 +25,7 @@ export class Scene {
     this.cadre = { W, H, petit: Math.min(W, H), ips };
     this.toile = createCanvas(W, H);
     this.#ctx = this.toile.getContext('2d');
+    this.#effets = montage.projet.effets ? creerEffets(montage.projet.effets, this.cadre) : null;
     this.#sousTitres = montage.sousTitres ? creerSousTitres(montage.sousTitres, montage.projet.sousTitres?.style ?? {}, this.cadre) : null;
   }
 
@@ -69,6 +72,7 @@ export class Scene {
         throw new ErreurRude(`Calque « ${c.id} » : ${messageDe(e)}`);
       }
     }
+    this.#effets?.(ctx, t);
     this.#sousTitres?.dessiner(ctx, t);
     return this.toile;
   }

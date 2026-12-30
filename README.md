@@ -25,6 +25,14 @@ npm run pipeline -- --reel      # avec les vrais modèles
 npm run pipeline -- --clip      # clips générés, plusieurs minutes
 ```
 
+## Animer en rythme
+
+```sh
+./bin/rude rythme <projet> --son medias/musique.wav
+```
+
+Donne le tempo, les temps et l'énergie du son ; les calques `code` s'animent dessus. Exemples : `projets/demo-rythme/` et `exemples/cascade.mjs`. Champs `effets` (bloom, vignette) et `son` : `src/noyau/types.ts`.
+
 ## Capture d'écran avec OBS
 
 Une seule fois :

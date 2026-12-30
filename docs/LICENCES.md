@@ -15,3 +15,12 @@ CML-TTS est tiré de lectures LibriVox (domaine public).
 **Crédit à placer avec une vidéo qui utilise ces voix** : « Voix de synthèse d'après les corpus CML-TTS et SIWIS (CC BY 4.0). »
 
 Ce sont des voix de synthèse qui imitent des lecteurs bénévoles : ne pas les présenter comme ces personnes, ni leur faire dire de propos trompeurs.
+
+## Bibliothèques d'animation et de rythme
+
+Aucun crédit à placer dans les vidéos.
+
+| Bibliothèque | Licence | Usage |
+|---|---|---|
+| anime.js 5 | MIT | animations des calques `code` |
+| librosa | ISC | `rude rythme` |

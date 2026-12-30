@@ -99,6 +99,7 @@ export async function docteur(): Promise<{ ok: boolean; points: Point[] }> {
         : mauvais(`absent ou tronqué : ${f}`, `curl -L -o ${f} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${f.split('/').pop()}`);
     }],
     ['Environnement audio', () => environnement('python/audio', ['mlx_audio', 'soundfile'])],
+    ['Environnement rythme', () => environnement('python/rythme', ['librosa', 'soundfile'])],
     ['Environnement 3D', () => environnement('python/trois_d', ['torch', 'transformers', 'trimesh'])],
     ...(['voix', 'voixFr', 'calage', 'musique', 'bruitage', 'trois_d'] as const).map(
       (c): [string, () => Resultat] => [`Modèle ${c}`, () => etatModele(config.modeles[c])]),

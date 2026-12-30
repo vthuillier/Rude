@@ -126,6 +126,38 @@ export interface CalqueCode extends CalqueBase {
   type: 'code';
   module: string;
   parametres?: Record<string, unknown>;
+  /** `id` d'une piste de `sons` que le dessin écoute (`infos.son`). Demande `rude rythme` sur sa source. */
+  son?: string;
+}
+
+/** Ce que joue la piste écoutée à l'instant dessiné. Le gain, les fondus et la baisse sous la voix n'y comptent pas. */
+export interface InfosSon {
+  /** Énergie de 0 à 1 : toute la bande, sous 250 Hz, de 250 Hz à 4 kHz, au-dessus. 0 hors de la piste. */
+  volume: number;
+  graves: number;
+  mediums: number;
+  aigus: number;
+  /** Secondes depuis le dernier temps et la dernière attaque entendus ; Infinity avant le premier et hors de la piste. */
+  depuisTemps: number;
+  depuisAttaque: number;
+  /** Temps par minute ; 0 hors de la piste ou sans rythme trouvé. */
+  tempo: number;
+}
+
+/** Résultat de `rude rythme` : analyses/<média>.rythme.json. Tous les temps sont ceux de la source. */
+export interface Rythme {
+  version: number;
+  /** Source analysée, taille et date de son fichier : si elles changent, l'analyse est refaite. */
+  source: string;
+  taille: number;
+  modifie: number;
+  duree: number;
+  tempo: number;
+  temps: number[];
+  attaques: { t: number; force: number }[];
+  /** Valeurs d'enveloppe par seconde ; la valeur i est à i / cadence. */
+  cadence: number;
+  enveloppes: { volume: number[]; graves: number[]; mediums: number[]; aigus: number[] };
 }
 
 export interface InfosDessin {
@@ -136,6 +168,8 @@ export interface InfosDessin {
   largeur: number;
   hauteur: number;
   parametres: Record<string, unknown>;
+  /** Présent si le calque désigne une piste par `son`. */
+  son?: InfosSon;
 }
 
 export type Calque = CalqueImage | CalqueVideo | CalqueTexte | CalqueForme | CalqueCode;
@@ -171,6 +205,21 @@ export interface StyleSousTitres {
   motsParLigne?: number;
 }
 
+/** Effets sur le cadre entier, après les calques et avant les sous-titres. `t` des clés : depuis le début de la vidéo. */
+export interface Effets {
+  /** Halo autour des zones claires. */
+  bloom?: {
+    /** 0 à 2, 0.6 par défaut. */
+    force?: number | Cle[];
+    /** Clarté (0 à 1) à partir de laquelle une zone rayonne, 0.75 par défaut. */
+    seuil?: number;
+    /** Étendue du halo, en fraction du petit côté du cadre : 0.005 à 0.2, 0.04 par défaut. */
+    rayon?: number;
+  };
+  /** 0 à 1 : assombrit les bords. */
+  vignette?: number | Cle[];
+}
+
 export interface Projet {
   version: 1;
   nom: string;
@@ -184,6 +233,7 @@ export interface Projet {
   calques: Calque[];
   sons: PisteSon[];
   sousTitres?: { fichier: string; style?: StyleSousTitres };
+  effets?: Effets;
 }
 
 export interface Mot { texte: string; debut: number; fin: number }

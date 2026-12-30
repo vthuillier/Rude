@@ -5,11 +5,14 @@ import { loadImage } from '@napi-rs/canvas';
 import { lireConfig } from '../noyau/config.ts';
 import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import { lancer } from '../noyau/processus.ts';
+import { lireRythme } from '../montage/rythme.ts';
 import { cheminMedia, dureeProjet, lireProjet, lireSousTitres } from '../noyau/projet.ts';
-import type { Calque, CalqueVideo, PisteSon, Projet, SousTitres } from '../noyau/types.ts';
+import './alias.ts'; // `rude/anime` pour les modules des calques `code`
+import type { Calque, CalqueCode, CalqueVideo, PisteSon, Projet, SousTitres } from '../noyau/types.ts';
 import type { Dessin } from './calques.ts';
 import { creerLut, type Lut } from './etalonnage.ts';
 import { chargerPolices } from './polices.ts';
+import { sonA } from './rythme.ts';
 import type { SourceVideo } from './video.ts';
 
 export interface SourceSon { fichier: string; duree: number }
@@ -57,6 +60,15 @@ async function sonderSource(fichier: string): Promise<SourceVideo & { video: boo
     audio: !!d.streams?.some((s) => s.codec_type === 'audio'),
     video: !!v,
   };
+}
+
+/** Ajoute `infos.son` aux dessins d'un calque qui écoute une piste. */
+function ecouter(nom: string, projet: Projet, c: CalqueCode, dessin: Dessin): Dessin {
+  if (!c.son) return dessin;
+  const piste = projet.sons.find((s) => s.id === c.son)!;
+  const rythme = lireRythme(nom, piste.source);
+  const attaques = rythme.attaques.map((a) => a.t);
+  return (ctx, infos) => dessin(ctx, { ...infos, son: sonA(rythme, attaques, piste, c.debut + infos.t) });
 }
 
 export async function charger(nom: string, options: { format?: string | undefined; brouillon?: boolean | undefined; sousTitres?: string | undefined } = {}): Promise<Montage> {
@@ -121,6 +133,10 @@ export async function charger(nom: string, options: { format?: string | undefine
         montage.dessins.set(c, module.dessiner as Dessin);
       }
     });
+  }
+  // À part des modules : une analyse manquante n'est pas la faute du dessin.
+  for (const [c, dessin] of montage.dessins) {
+    try { montage.dessins.set(c, ecouter(nom, projet, c as CalqueCode, dessin)); } catch (e) { erreurs.push(`calque « ${c.id} » : ${messageDe(e)}`); }
   }
   for (const s of projet.sons) {
     const qui = `son « ${s.id} »`;

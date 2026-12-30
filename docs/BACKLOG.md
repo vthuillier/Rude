@@ -37,7 +37,15 @@
 - [x] M6 Essai de chaque point de départ : vidéo, son seul, image seule, idée
 - [x] M7 Première vraie vidéo de téléphone montée de bout en bout (horizontale, sans HDR)
 
+## Lot 4 : animation (30/12/2026)
+- [x] A1 `rude rythme` et `infos.son` dans les calques `code`
+- [x] A2 Bloom et vignette sur tout le cadre
+- [x] A3 anime.js dans les calques `code` (`rude/anime`)
+- [x] A5 Démo qui réunit les quatre (`projets/demo-rythme`)
+
 ## À vérifier
+- [ ] Calage sur la musique : regarder et écouter `demo-rythme` et `demo-effets` ; essayer un morceau au tempo irrégulier
+- [ ] `rude rythme` sur un son très long : mémoire proportionnelle à la durée (1,4 à 1,8 Go pour 10 min)
 - [ ] Voix françaises : écoute par Valentin (la mesure ne détecte pas un accent léger)
 - [ ] Voix imitées de corpus publics : décider si la règle « pas de voix clonée » de `CLAUDE.md` les autorise, avec crédit CC BY
 - [ ] Vraie vidéo HDR et vraie vidéo filmée à la verticale (essais fabriqués seulement)

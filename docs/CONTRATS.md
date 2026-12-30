@@ -7,6 +7,13 @@ Signatures attendues par `src/cli.ts`. Types dans `src/noyau/types.ts`. Tout éc
 rendre(nom, { sortie?, brouillon?, format?, de?, a? }): Promise<{ fichier, duree, images, largeur, hauteur, secondesDeCalcul }>
 apercu(nom, temps: number[], { format?, sortie? }): Promise<{ fichier }>   // 1 temps = 1 image, plusieurs = planche légendée
 
+// src/rendu/anime.ts, importé par `rude/anime` ; réexporte aussi tout anime.js
+animer(cibles, (tl, cibles) => void, reglages?): (t: number) => cibles     // secondes ; cibles modifiées sur place
+// src/rendu/effets.ts
+creerEffets(effets, cadre): (ctx, t) => void                               // bloom, puis vignette
+// src/rendu/rythme.ts
+sonA(rythme, attaques: number[], piste, t): InfosSon                       // t : secondes du montage
+
 // src/generation/atelier.ts
 genererImage(nom, { prompt, fichier, format?, qualite?: 'standard' | 'photo-rapide' | 'photo', graine? }): Promise<Media>
 retoucherImage(nom, { prompt, images: string[], fichier, graine? }): Promise<Media>
@@ -17,6 +24,7 @@ etatAtelier(): Promise<{ ok, detail }>
 // src/generation/trois_d.ts
 modele3d(nom, { image, fichier?, resolution?, qualite?: 'haute' | 'rapide', description?, graine? }): Promise<Media>   // .glb ; donner resolution choisit « rapide »
 scene3d(nom, { glb?, texte?, script?, duree, mouvement?, ambiance?, fond?, transparent?, largeur?, hauteur?, ips?, fichier?, qualite?: 'rapide' | 'standard' | 'haute', zone?: [haut, bas] }): Promise<Media>
+
 
 // src/generation/son.ts
 genererVoix(nom, { texte, voix?, langue?, style?, fichier, graine? }): Promise<Media>   // la fiche contient `mots`
@@ -45,6 +53,8 @@ derusher(nom, { source, rythme?: 'naturel' | 'serre' }): Promise<{ plan: string,
 assembler(nom, { plan, debut?, zooms?: boolean, suivreVisage?: boolean, remplacer?: boolean }): Promise<{ calques, sons, duree }>
 nettoyerSon(nom, { source, force?: 'leger' | 'fort', fichier? }): Promise<Media>
 synchroniser(nom, { video, audio, fichier? }): Promise<Media & { decalage, confiance }>
+analyserRythme(nom, source): Promise<{ fichier, tempo, temps, duree, reutilise }>   // src/montage/rythme.ts ; temps = nombre de temps
+lireRythme(nom, source): Rythme                         // lève ErreurRude si l'analyse est absente ou périmée
 // src/montage/visages.ts
 visages(chemin): Promise<Analyse['visages']>            // natif/visages.swift
 cadreVisage(visages, { depart, duree, source: {largeur,hauteur}, cadre: {largeur,hauteur}, zoom? }): CleCadre[]

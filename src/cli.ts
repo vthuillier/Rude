@@ -62,6 +62,8 @@ const COMMANDES: Record<string, Commande> = {
       ] as [string, string][];
       const manquants = sources.filter(([, s]) => !existsSync(projets.cheminMedia(nom!, s))).map(([id, s]) => `${id} : ${s}`);
       if (manquants.length) throw new ErreurRude(`Médias manquants :\n- ${manquants.join('\n- ')}`);
+      const { lireRythme } = await import('./montage/rythme.ts');
+      for (const c of p.calques) if (c.type === 'code' && c.son) lireRythme(nom!, p.sons.find((s) => s.id === c.son)!.source);
       return { ok: true, duree: projets.dureeProjet(p), calques: p.calques.length, sons: p.sons.length };
     },
   },
@@ -180,6 +182,11 @@ const COMMANDES: Record<string, Commande> = {
     usage: 'synchroniser <projet> --video medias/rush.mov --audio medias/micro.wav [--fichier nom]', aide: 'Recale un son enregistré à part sur la vidéo', args: 1,
     options: { video: T, audio: T, fichier: T },
     faire: async ([nom], o) => (await import('./montage/index.ts')).synchroniser(nom!, sansVide({ video: requis(o, 'video'), audio: requis(o, 'audio'), fichier: texte(o, 'fichier') })),
+  },
+  rythme: {
+    usage: 'rythme <projet> --son medias/a.wav', aide: 'Tempo, temps, attaques et énergie d’un son : analyses/<média>.rythme.json, lu par les calques `code`', args: 1,
+    options: { son: T },
+    faire: async ([nom], o) => (await import('./montage/rythme.ts')).analyserRythme(nom!, requis(o, 'son')),
   },
   soustitrer: {
     usage: 'soustitrer <projet> [--source medias/a.mp4] [--langue fr|auto]', aide: 'Sous-titres depuis les voix du projet, ou transcription d’un fichier', args: 1,

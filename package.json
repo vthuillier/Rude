@@ -16,10 +16,16 @@
     "pipeline": "node scripts/pipeline.ts"
   },
   "dependencies": {
-    "@napi-rs/canvas": "^1.2.1"
+    "@napi-rs/canvas": "^1.2.1",
+    "animejs": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
     "typescript": "^7.1.2"
+  },
+  "optionalDependencies": {
+    "three": "0.188.0",
+    "webgpu": "0.6.2"
   }
 }

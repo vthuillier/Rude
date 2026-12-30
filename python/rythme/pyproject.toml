@@ -1,0 +1,8 @@
+[project]
+name = "rude-rythme"
+version = "0.1.0"
+description = "Tempo, temps, attaques et enveloppes d'un son (librosa), pour les animations"
+requires-python = "==3.12.*"
+dependencies = ["librosa>=0.11,<0.12", "soundfile>=0.13"]
+[tool.uv]
+package = false
