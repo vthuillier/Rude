@@ -13,7 +13,7 @@ import { charger, type Montage } from './montage.ts';
 import { fonte } from './polices.ts';
 import { Scene } from './scene.ts';
 
-export interface OptionsRendu { sortie?: string; brouillon?: boolean; format?: string; de?: number; a?: number }
+export interface OptionsRendu { sortie?: string; brouillon?: boolean; format?: string; de?: number; a?: number; /** Autre fichier de sous-titres : une version traduite, par exemple. */ sousTitres?: string }
 
 const etiquette = (m: Montage, format: string | undefined) => format ?? `${m.plein.largeur}x${m.plein.hauteur}`;
 
@@ -65,7 +65,7 @@ export async function rendre(nom: string, options: OptionsRendu = {}) {
   if (!(de >= 0 && derniere > premiere)) throw new ErreurRude(`Extrait vide : de ${de} s à ${a} s pour un montage de ${total.toFixed(2)} s`);
   const images = derniere - premiere;
 
-  const fichier = destination(nom, options.sortie, `${nom}-${etiquette(m, options.format)}${options.de !== undefined || options.a !== undefined ? '-extrait' : ''}${options.brouillon ? '-brouillon' : ''}.mp4`);
+  const fichier = destination(nom, options.sortie, `${nom}-${etiquette(m, options.format)}${options.de !== undefined || options.a !== undefined ? '-extrait' : ''}${options.sousTitres ? `-${basename(options.sousTitres, '.json')}` : ''}${options.brouillon ? '-brouillon' : ''}.mp4`);
   const provisoire = join(dirname(fichier), `.${basename(fichier)}.${process.pid}.tmp.mp4`);
   const travail = mkdtempSync(join(tmpdir(), 'rude-rendu-'));
   const nettoyer = () => { rmSync(travail, { recursive: true, force: true }); rmSync(provisoire, { force: true }); };

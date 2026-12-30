@@ -93,6 +93,11 @@ const COMMANDES: Record<string, Commande> = {
     options: { prompt: T, fichier: T, image: T, secondes: T, format: T, graine: T },
     faire: async ([nom], o) => (await import('./generation/atelier.ts')).genererClip(nom!, sansVide({ prompt: requis(o, 'prompt'), fichier: requis(o, 'fichier'), image: texte(o, 'image'), secondes: nombre(o, 'secondes'), format: texte(o, 'format'), graine: nombre(o, 'graine') })),
   },
+  ralentir: {
+    usage: 'ralentir <projet> --source medias/clip.mp4 [--vitesse 0.6] [--fichier nom]', aide: 'Ralenti fluide d’un clip, ou simple passage à la cadence du projet', args: 1,
+    options: { source: T, vitesse: T, fichier: T },
+    faire: async ([nom], o) => (await import('./generation/ralenti.ts')).ralentir(nom!, sansVide({ source: requis(o, 'source'), vitesse: nombre(o, 'vitesse'), fichier: texte(o, 'fichier') })),
+  },
   modele3d: {
     usage: 'modele3d <projet> --image medias/a.png [--fichier nom] [--resolution 256]', aide: 'Transforme une image en modèle 3D (.glb)', args: 1,
     options: { image: T, fichier: T, resolution: T },
@@ -167,10 +172,10 @@ const COMMANDES: Record<string, Commande> = {
     },
   },
   rendre: {
-    usage: 'rendre <projet> [--brouillon] [--format youtube] [--de 3 --a 8] [--sortie …]', aide: 'Produit le MP4 puis le contrôle', args: 1,
-    options: { brouillon: B, format: T, de: T, a: T, sortie: T },
+    usage: 'rendre <projet> [--brouillon] [--format youtube] [--de 3 --a 8] [--sous-titres soustitres/en.json] [--sortie …]', aide: 'Produit le MP4 puis le contrôle', args: 1,
+    options: { brouillon: B, format: T, de: T, a: T, 'sous-titres': T, sortie: T },
     faire: async ([nom], o) => {
-      const r = await (await import('./rendu/index.ts')).rendre(nom!, sansVide({ brouillon: o.brouillon === true ? true : undefined, format: texte(o, 'format'), de: nombre(o, 'de'), a: nombre(o, 'a'), sortie: texte(o, 'sortie') }));
+      const r = await (await import('./rendu/index.ts')).rendre(nom!, sansVide({ brouillon: o.brouillon === true ? true : undefined, format: texte(o, 'format'), de: nombre(o, 'de'), a: nombre(o, 'a'), sousTitres: texte(o, 'sous-titres'), sortie: texte(o, 'sortie') }));
       const p = projets.lireProjet(nom!);
       const controle = await (await import('./controle/controle.ts')).controler(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: p.sons.length > 0 });
       return { ...r, controle };

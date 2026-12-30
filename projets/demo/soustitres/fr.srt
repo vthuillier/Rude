@@ -55,5 +55,5 @@ Tout est fabriqué ici, sur un Mac mini,
 sans rien envoyer en ligne.
 
 15
-00:00:29,500 --> 00:00:30,620
-À toi de demander.
+00:00:29,750 --> 00:00:31,270
+Alors, on tourne quoi, maintenant ?

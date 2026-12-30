@@ -17,14 +17,14 @@ Le format de `projet.json` est décrit, champ par champ, dans `src/noyau/types.t
 ## Ce qu'il faut savoir
 
 - **Un seul modèle lourd à la fois.** Le verrou s'en charge : n'essaie pas de paralléliser les générations, n'efface pas `.cache/verrou.json`.
-- **Les clips coûtent cher** (plusieurs minutes pour 2 s). Préfère une image avec `camera`, une scène 3D ou un calque `code`. Garde les clips pour un ou deux plans forts, lancés en arrière-plan.
+- **Les clips coûtent cher** (plusieurs minutes pour 2 s). Préfère une image avec `camera`, une scène 3D ou un calque `code`. Garde les clips pour un ou deux plans forts, lancés en arrière-plan. Passe-les ensuite dans `rude ralentir` : 2,3 s générées donnent près de 4 s fluides à `--vitesse 0.6`.
 - **Prompts en anglais** pour les images, la musique et les bruitages. Voix et textes dans la langue de la vidéo.
 - **Aucun texte dans les images générées** : il sort déformé. Le texte se fait avec un calque `texte`.
 - **Unités.** Positions et tailles en fractions du cadre, `x` et `y` au centre du calque ; temps en secondes ; clés comptées depuis le début du calque.
 - **Enchaîner deux plans** : fais-les se chevaucher de la durée de l'`entree` du second.
 - **Formats verticaux** : rien d'important dans les 12 % du haut ni les 20 % du bas, couverts par l'interface des plateformes.
 - **Calque `code`** pour tout ce qui n'existe pas (compteur, graphique, particules). Module dans `projets/<nom>/`, qui exporte `dessiner(ctx, infos)`. Le résultat dépend seulement de `infos.t` : pas de hasard, pas d'état gardé entre deux images.
-- **Traduire** : écris toi-même les textes (`--textes`), Ollama n'est qu'un secours.
+- **Traduire** : écris toi-même les textes (`--textes`), Ollama n'est qu'un secours. Puis `rude rendre --sous-titres soustitres/<langue>.json`.
 - **Musique** sous une voix : `role: "musique"`, `gain` autour de -8 ; elle baisse seule quand la voix parle.
 
 ## Règles

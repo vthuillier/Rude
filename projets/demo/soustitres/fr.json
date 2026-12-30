@@ -410,29 +410,34 @@
       ]
     },
     {
-      "texte": "À toi de demander.",
-      "debut": 29.5,
-      "fin": 30.62,
+      "texte": "Alors, on tourne quoi, maintenant ?",
+      "debut": 29.75,
+      "fin": 31.27,
       "mots": [
         {
-          "texte": "À",
-          "debut": 29.5,
-          "fin": 29.66
+          "texte": "Alors,",
+          "debut": 29.75,
+          "fin": 30.07
         },
         {
-          "texte": "toi",
-          "debut": 29.66,
-          "fin": 29.9
+          "texte": "on",
+          "debut": 30.07,
+          "fin": 30.23
         },
         {
-          "texte": "de",
-          "debut": 29.9,
-          "fin": 29.98
+          "texte": "tourne",
+          "debut": 30.23,
+          "fin": 30.47
         },
         {
-          "texte": "demander.",
-          "debut": 29.98,
-          "fin": 30.62
+          "texte": "quoi,",
+          "debut": 30.47,
+          "fin": 30.71
+        },
+        {
+          "texte": "maintenant ?",
+          "debut": 30.71,
+          "fin": 31.27
         }
       ]
     }

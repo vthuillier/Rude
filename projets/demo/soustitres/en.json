@@ -405,39 +405,39 @@
       ]
     },
     {
-      "texte": "Now it’s your turn to ask.",
-      "debut": 29.5,
-      "fin": 30.62,
+      "texte": "So, what are we shooting next?",
+      "debut": 29.75,
+      "fin": 31.27,
       "mots": [
         {
-          "texte": "Now",
-          "debut": 29.5,
-          "fin": 29.666
+          "texte": "So,",
+          "debut": 29.75,
+          "fin": 29.946
         },
         {
-          "texte": "it’s",
-          "debut": 29.666,
-          "fin": 29.873
+          "texte": "what",
+          "debut": 29.946,
+          "fin": 30.191
         },
         {
-          "texte": "your",
-          "debut": 29.873,
-          "fin": 30.081
+          "texte": "are",
+          "debut": 30.191,
+          "fin": 30.387
         },
         {
-          "texte": "turn",
-          "debut": 30.081,
-          "fin": 30.288
+          "texte": "we",
+          "debut": 30.387,
+          "fin": 30.535
         },
         {
-          "texte": "to",
-          "debut": 30.288,
-          "fin": 30.413
+          "texte": "shooting",
+          "debut": 30.535,
+          "fin": 30.976
         },
         {
-          "texte": "ask.",
-          "debut": 30.413,
-          "fin": 30.62
+          "texte": "next?",
+          "debut": 30.976,
+          "fin": 31.27
         }
       ]
     }

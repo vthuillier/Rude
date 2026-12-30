@@ -56,8 +56,9 @@ async function sonderSource(fichier: string): Promise<SourceVideo & { video: boo
   };
 }
 
-export async function charger(nom: string, options: { format?: string | undefined; brouillon?: boolean | undefined } = {}): Promise<Montage> {
+export async function charger(nom: string, options: { format?: string | undefined; brouillon?: boolean | undefined; sousTitres?: string | undefined } = {}): Promise<Montage> {
   const projet = lireProjet(nom);
+  if (options.sousTitres) projet.sousTitres = { ...projet.sousTitres, fichier: options.sousTitres };
   let format = projet.format;
   if (options.format) {
     const formats = lireConfig().formats;

@@ -66,6 +66,17 @@ test('de la création au MP4 contrôlé', async () => {
   assert.deepEqual([rendu.largeur, rendu.hauteur], [540, 960]);
   assert.deepEqual([large.largeur, large.hauteur], [960, 540]);
   assert.deepEqual(rendu.controle.problemes, []);
+  writeFileSync(join(stockage, 'en.json'), JSON.stringify(st.segments.map(() => 'Hello everyone.')));
+  await reussir('traduire', 'demo', '--vers', 'en', '--textes', join(stockage, 'en.json'));
+  const traduit = await reussir('rendre', 'demo', '--brouillon', '--sous-titres', 'soustitres/en.json');
+  assert.match(traduit.fichier, /demo-1080x1920-en-brouillon\.mp4$/);
+  assert.match(readFileSync(fichier, 'utf8'), /soustitres\/fr\.json/);
+});
+
+test('un clip ralenti dure plus longtemps, à la cadence du projet', async () => {
+  const r = await reussir('ralentir', 'demo', '--source', 'medias/clip.mp4', '--vitesse', '0.5');
+  assert.ok(Math.abs(r.duree - 2) < 0.15, `durée ${r.duree}`);
+  assert.equal((await reussir('controler', r.chemin)).mesures.ips, 30);
 });
 
 test('les erreurs sont claires et sortent en code 1', async () => {

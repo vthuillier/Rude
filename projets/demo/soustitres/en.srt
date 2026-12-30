@@ -55,5 +55,5 @@ All of it made here, on a Mac mini,
 with nothing sent online.
 
 15
-00:00:29,500 --> 00:00:30,620
-Now it’s your turn to ask.
+00:00:29,750 --> 00:00:31,270
+So, what are we shooting next?

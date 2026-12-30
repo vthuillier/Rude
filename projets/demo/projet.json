@@ -180,25 +180,13 @@
     },
     {
       "id": "p4-planete",
-      "type": "image",
-      "source": "medias/renard-planete.png",
+      "type": "video",
+      "source": "medias/renard-clip-fluide.mp4",
       "debut": 14.5,
       "duree": 3.8,
       "entree": {
         "effet": "zoom",
         "duree": 0.35
-      },
-      "camera": {
-        "de": {
-          "zoom": 1.02,
-          "x": 0.5,
-          "y": 0.5
-        },
-        "a": {
-          "zoom": 1.18,
-          "x": 0.5,
-          "y": 0.6
-        }
       }
     },
     {
@@ -518,8 +506,8 @@
     {
       "id": "v7",
       "role": "voix",
-      "source": "medias/v7.wav",
-      "debut": 29.5
+      "source": "medias/v7b.wav",
+      "debut": 29.75
     },
     {
       "id": "musique",
