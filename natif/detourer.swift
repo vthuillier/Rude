@@ -11,7 +11,7 @@ func echec(_ message: String) -> Never {
 
 let args = CommandLine.arguments
 guard args.count == 3 else { echec("Usage : detourer <entrée> <sortie.png>") }
-guard let image = CIImage(contentsOf: URL(fileURLWithPath: args[1])) else { echec("Image illisible : \(args[1])") }
+guard let image = CIImage(contentsOf: URL(fileURLWithPath: args[1]), options: [.applyOrientationProperty: true]) else { echec("Image illisible : \(args[1])") }
 
 let requete = VNGenerateForegroundInstanceMaskRequest()
 let analyse = VNImageRequestHandler(ciImage: image)
