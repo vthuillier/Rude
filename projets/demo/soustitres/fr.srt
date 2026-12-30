@@ -1,0 +1,59 @@
+1
+00:00:00,300 --> 00:00:02,060
+Et si une seule phrase
+
+2
+00:00:02,060 --> 00:00:03,500
+suffisait pour faire une vidéo ?
+
+3
+00:00:03,900 --> 00:00:05,340
+D'abord, une image.
+
+4
+00:00:05,740 --> 00:00:07,260
+Un petit renard astronaute,
+
+5
+00:00:07,500 --> 00:00:08,940
+inventé de toutes pièces.
+
+6
+00:00:09,300 --> 00:00:11,540
+Ensuite, il prend du volume :
+
+7
+00:00:11,700 --> 00:00:13,220
+l'image devient un objet
+
+8
+00:00:13,220 --> 00:00:14,340
+en trois dimensions.
+
+9
+00:00:14,800 --> 00:00:15,840
+On ajoute une voix,
+
+10
+00:00:16,160 --> 00:00:17,920
+une musique, une ambiance.
+
+11
+00:00:18,300 --> 00:00:20,300
+Les sous-titres suivent chaque mot,
+
+12
+00:00:20,860 --> 00:00:22,300
+et se traduisent.
+
+13
+00:00:22,700 --> 00:00:26,700
+Tout est fabriqué ici, sur un Mac mini,
+
+14
+00:00:27,180 --> 00:00:29,100
+sans rien envoyer en ligne.
+
+15
+00:00:29,500 --> 00:00:30,620
+À toi de demander.

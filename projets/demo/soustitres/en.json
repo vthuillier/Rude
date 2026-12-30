@@ -1,0 +1,445 @@
+{
+  "langue": "en",
+  "segments": [
+    {
+      "texte": "What if a single sentence",
+      "debut": 0.3,
+      "fin": 2.06,
+      "mots": [
+        {
+          "texte": "What",
+          "debut": 0.3,
+          "fin": 0.638
+        },
+        {
+          "texte": "if",
+          "debut": 0.638,
+          "fin": 0.842
+        },
+        {
+          "texte": "a",
+          "debut": 0.842,
+          "fin": 0.977
+        },
+        {
+          "texte": "single",
+          "debut": 0.977,
+          "fin": 1.451
+        },
+        {
+          "texte": "sentence",
+          "debut": 1.451,
+          "fin": 2.06
+        }
+      ]
+    },
+    {
+      "texte": "was enough to make a video?",
+      "debut": 2.06,
+      "fin": 3.5,
+      "mots": [
+        {
+          "texte": "was",
+          "debut": 2.06,
+          "fin": 2.266
+        },
+        {
+          "texte": "enough",
+          "debut": 2.266,
+          "fin": 2.626
+        },
+        {
+          "texte": "to",
+          "debut": 2.626,
+          "fin": 2.78
+        },
+        {
+          "texte": "make",
+          "debut": 2.78,
+          "fin": 3.037
+        },
+        {
+          "texte": "a",
+          "debut": 3.037,
+          "fin": 3.14
+        },
+        {
+          "texte": "video?",
+          "debut": 3.14,
+          "fin": 3.5
+        }
+      ]
+    },
+    {
+      "texte": "First, a picture.",
+      "debut": 3.9,
+      "fin": 5.34,
+      "mots": [
+        {
+          "texte": "First,",
+          "debut": 3.9,
+          "fin": 4.46
+        },
+        {
+          "texte": "a",
+          "debut": 4.46,
+          "fin": 4.62
+        },
+        {
+          "texte": "picture.",
+          "debut": 4.62,
+          "fin": 5.34
+        }
+      ]
+    },
+    {
+      "texte": "A little fox astronaut,",
+      "debut": 5.74,
+      "fin": 7.26,
+      "mots": [
+        {
+          "texte": "A",
+          "debut": 5.74,
+          "fin": 5.867
+        },
+        {
+          "texte": "little",
+          "debut": 5.867,
+          "fin": 6.31
+        },
+        {
+          "texte": "fox",
+          "debut": 6.31,
+          "fin": 6.563
+        },
+        {
+          "texte": "astronaut,",
+          "debut": 6.563,
+          "fin": 7.26
+        }
+      ]
+    },
+    {
+      "texte": "made up from scratch.",
+      "debut": 7.5,
+      "fin": 8.94,
+      "mots": [
+        {
+          "texte": "made",
+          "debut": 7.5,
+          "fin": 7.827
+        },
+        {
+          "texte": "up",
+          "debut": 7.827,
+          "fin": 8.024
+        },
+        {
+          "texte": "from",
+          "debut": 8.024,
+          "fin": 8.351
+        },
+        {
+          "texte": "scratch.",
+          "debut": 8.351,
+          "fin": 8.94
+        }
+      ]
+    },
+    {
+      "texte": "Then it takes shape:",
+      "debut": 9.3,
+      "fin": 11.54,
+      "mots": [
+        {
+          "texte": "Then",
+          "debut": 9.3,
+          "fin": 9.833
+        },
+        {
+          "texte": "it",
+          "debut": 9.833,
+          "fin": 10.153
+        },
+        {
+          "texte": "takes",
+          "debut": 10.153,
+          "fin": 10.793
+        },
+        {
+          "texte": "shape:",
+          "debut": 10.793,
+          "fin": 11.54
+        }
+      ]
+    },
+    {
+      "texte": "the picture becomes an object",
+      "debut": 11.7,
+      "fin": 13.22,
+      "mots": [
+        {
+          "texte": "the",
+          "debut": 11.7,
+          "fin": 11.903
+        },
+        {
+          "texte": "picture",
+          "debut": 11.903,
+          "fin": 12.308
+        },
+        {
+          "texte": "becomes",
+          "debut": 12.308,
+          "fin": 12.713
+        },
+        {
+          "texte": "an",
+          "debut": 12.713,
+          "fin": 12.865
+        },
+        {
+          "texte": "object",
+          "debut": 12.865,
+          "fin": 13.22
+        }
+      ]
+    },
+    {
+      "texte": "in three dimensions.",
+      "debut": 13.22,
+      "fin": 14.34,
+      "mots": [
+        {
+          "texte": "in",
+          "debut": 13.22,
+          "fin": 13.38
+        },
+        {
+          "texte": "three",
+          "debut": 13.38,
+          "fin": 13.7
+        },
+        {
+          "texte": "dimensions.",
+          "debut": 13.7,
+          "fin": 14.34
+        }
+      ]
+    },
+    {
+      "texte": "Add a voice,",
+      "debut": 14.8,
+      "fin": 15.84,
+      "mots": [
+        {
+          "texte": "Add",
+          "debut": 14.8,
+          "fin": 15.12
+        },
+        {
+          "texte": "a",
+          "debut": 15.12,
+          "fin": 15.28
+        },
+        {
+          "texte": "voice,",
+          "debut": 15.28,
+          "fin": 15.84
+        }
+      ]
+    },
+    {
+      "texte": "some music, some ambience.",
+      "debut": 16.16,
+      "fin": 17.92,
+      "mots": [
+        {
+          "texte": "some",
+          "debut": 16.16,
+          "fin": 16.486
+        },
+        {
+          "texte": "music,",
+          "debut": 16.486,
+          "fin": 16.942
+        },
+        {
+          "texte": "some",
+          "debut": 16.942,
+          "fin": 17.268
+        },
+        {
+          "texte": "ambience.",
+          "debut": 17.268,
+          "fin": 17.92
+        }
+      ]
+    },
+    {
+      "texte": "Subtitles follow every word,",
+      "debut": 18.3,
+      "fin": 20.3,
+      "mots": [
+        {
+          "texte": "Subtitles",
+          "debut": 18.3,
+          "fin": 18.99
+        },
+        {
+          "texte": "follow",
+          "debut": 18.99,
+          "fin": 19.472
+        },
+        {
+          "texte": "every",
+          "debut": 19.472,
+          "fin": 19.886
+        },
+        {
+          "texte": "word,",
+          "debut": 19.886,
+          "fin": 20.3
+        }
+      ]
+    },
+    {
+      "texte": "and translate themselves.",
+      "debut": 20.86,
+      "fin": 22.3,
+      "mots": [
+        {
+          "texte": "and",
+          "debut": 20.86,
+          "fin": 21.082
+        },
+        {
+          "texte": "translate",
+          "debut": 21.082,
+          "fin": 21.635
+        },
+        {
+          "texte": "themselves.",
+          "debut": 21.635,
+          "fin": 22.3
+        }
+      ]
+    },
+    {
+      "texte": "All of it made here, on a Mac mini,",
+      "debut": 22.7,
+      "fin": 26.7,
+      "mots": [
+        {
+          "texte": "All",
+          "debut": 22.7,
+          "fin": 23.144
+        },
+        {
+          "texte": "of",
+          "debut": 23.144,
+          "fin": 23.478
+        },
+        {
+          "texte": "it",
+          "debut": 23.478,
+          "fin": 23.811
+        },
+        {
+          "texte": "made",
+          "debut": 23.811,
+          "fin": 24.367
+        },
+        {
+          "texte": "here,",
+          "debut": 24.367,
+          "fin": 25.033
+        },
+        {
+          "texte": "on",
+          "debut": 25.033,
+          "fin": 25.367
+        },
+        {
+          "texte": "a",
+          "debut": 25.367,
+          "fin": 25.589
+        },
+        {
+          "texte": "Mac",
+          "debut": 25.589,
+          "fin": 26.033
+        },
+        {
+          "texte": "mini,",
+          "debut": 26.033,
+          "fin": 26.7
+        }
+      ]
+    },
+    {
+      "texte": "with nothing sent online.",
+      "debut": 27.18,
+      "fin": 29.1,
+      "mots": [
+        {
+          "texte": "with",
+          "debut": 27.18,
+          "fin": 27.549
+        },
+        {
+          "texte": "nothing",
+          "debut": 27.549,
+          "fin": 28.14
+        },
+        {
+          "texte": "sent",
+          "debut": 28.14,
+          "fin": 28.509
+        },
+        {
+          "texte": "online.",
+          "debut": 28.509,
+          "fin": 29.1
+        }
+      ]
+    },
+    {
+      "texte": "Now it’s your turn to ask.",
+      "debut": 29.5,
+      "fin": 30.62,
+      "mots": [
+        {
+          "texte": "Now",
+          "debut": 29.5,
+          "fin": 29.666
+        },
+        {
+          "texte": "it’s",
+          "debut": 29.666,
+          "fin": 29.873
+        },
+        {
+          "texte": "your",
+          "debut": 29.873,
+          "fin": 30.081
+        },
+        {
+          "texte": "turn",
+          "debut": 30.081,
+          "fin": 30.288
+        },
+        {
+          "texte": "to",
+          "debut": 30.288,
+          "fin": 30.413
+        },
+        {
+          "texte": "ask.",
+          "debut": 30.413,
+          "fin": 30.62
+        }
+      ]
+    }
+  ]
+}
