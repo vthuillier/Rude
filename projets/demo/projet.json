@@ -144,7 +144,7 @@
     {
       "id": "p3-3d",
       "type": "video",
-      "source": "medias/renard-tourne.mp4",
+      "source": "medias/renard-hd.mp4",
       "debut": 8.8,
       "duree": 5.6,
       "entree": {
@@ -158,12 +158,7 @@
       "texte": "EN 3D",
       "police": "Anton",
       "taille": 0.12,
-      "couleur": "#ffffff",
-      "ombre": {
-        "couleur": "rgba(0,0,0,0.6)",
-        "flou": 0.02,
-        "dy": 0.006
-      },
+      "couleur": "#d9376e",
       "largeurMax": 0.86,
       "interligne": 1.15,
       "y": 0.17,

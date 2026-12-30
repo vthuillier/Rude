@@ -20,7 +20,7 @@ p.calques = [
   { id: 'p2-renard', type: 'image', source: 'medias/renard.png', largeur: 0.84, hauteur: 0.4725, arrondi: 0.06, y: 0.48, debut: 3.2, duree: 6.0, entree: pop, camera: { de: { zoom: 1.3, x: 0.5, y: 0.35 }, a: { zoom: 1, x: 0.5, y: 0.5 }, courbe: 'sortie' }, cles: { rotation: [{ t: 0, v: -3 }, { t: 6, v: 2, courbe: 'douce' }] } },
   titre('p2-titre', 'UNE IMAGE', mot('a2', 'une'), 9.0, { y: 0.17 }),
   { id: 'p3-3d', type: 'video', source: HD ? 'medias/renard-hd.mp4' : 'medias/renard-tourne.mp4', debut: 8.8, duree: 5.6, entree: { effet: 'balayage-droite', duree: 0.35 } },
-  titre('p3-titre', 'EN 3D', mot('a3', 'volume'), 14.0, { y: 0.17 }),
+  titre('p3-titre', 'EN 3D', mot('a3', 'volume'), 14.0, { y: 0.17, couleur: HD ? '#d9376e' : '#ffffff', ombre: HD ? undefined : ombre }),
   { id: 'p4-planete', type: 'video', source: 'medias/renard-clip-fluide.mp4', vitesse: 0.84, debut: 13.95, duree: 4.5, entree: { effet: 'zoom', duree: 0.35 } },
   { id: 'p4b-planete', type: 'image', source: 'medias/renard-planete.png', debut: 18.05, duree: 3.95, entree: { effet: 'fondu', duree: 0.35 }, camera: { de: { zoom: 1.02, x: 0.5, y: 0.5 }, a: { zoom: 1.1, x: 0.5, y: 0.35 } } },
   { id: 'p4-pistes', type: 'code', module: 'onde.mjs', parametres: { pistes: [
