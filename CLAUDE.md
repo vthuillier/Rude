@@ -3,10 +3,34 @@
 Tu produis des vidéos complètes avec `./bin/rude`. Chaque commande rend un JSON sur stdout. `./bin/rude aide` liste tout.
 Le format de `projet.json` est décrit, champ par champ, dans `src/noyau/types.ts` : lis-le avant d'écrire un montage.
 
-## Méthode
+## D'où part-on ?
+
+| Valentin donne | Commence par |
+|---|---|
+| Une vidéo de lui | `importer`, `analyser`, puis « Monter un rush » |
+| Une vidéo et un son enregistré à part | `importer` les deux, `synchroniser`, puis pareil |
+| Un son seul | `importer`, `analyser`, « Monter un rush », puis illustre chaque idée |
+| Des images seules | `importer`, regarde-les, écris le texte, puis « Créer » |
+| Une idée | « Créer » |
+
+Dans tous les cas : ce que Valentin fournit passe avant ce qui est généré. Une image générée illustre, elle ne remplace pas son visage ni sa voix.
+
+## Monter un rush
+
+1. **Lire.** `rude analyser`, puis lis `analyses/<média>.txt` en entier. Comprends le propos avant de couper. Regarde quelques images avec `apercu`.
+2. **Dérusher.** `rude derusher` propose `montages/<média>.json`. Relis tout : garde la meilleure prise (souvent la dernière), retire redites, faux départs et digressions, déplace la phrase la plus forte au début si elle fait une bonne accroche. Ne change jamais le sens de ce qu'il dit.
+3. **Assembler.** `rude assembler --zooms`, avec `--suivre-visage` quand le format change (16:9 vers vertical).
+4. **Son.** `rude nettoyer` avant d'assembler si `son.bruit` est élevé ; `leger` d'abord.
+5. **Image.** Applique `etalonnageConseille` s'il améliore vraiment l'aperçu. Même réglage sur tous les plans d'un même rush.
+6. **Habiller.** Titres courts aux idées fortes, illustrations ou scènes 3D par-dessus la voix (2 à 4 s, puis retour au visage), musique discrète, sous-titres.
+7. **Regarder, rendre, livrer** : comme ci-dessous, étapes 6 à 8. Dis à Valentin ce que tu as coupé d'important.
+
+Ses originaux restent intacts dans `originaux/`. On peut recadrer, étalonner, changer le fond ; jamais modifier son visage ni son corps, jamais lui faire dire autre chose.
+
+## Créer
 
 1. **Cadrer.** Sujet, plateforme, durée, ton. Ce qui manque : choisis le plus simple et dis-le. Pas de question si une valeur raisonnable existe.
-2. **Écrire.** Accroche dans les 2 premières secondes, une idée par plan, une chute. Environ 2,5 mots par seconde de voix.
+2. **Écrire.** Accroche dans les 2 premières secondes, une idée par plan, une chute. Environ 2,5 mots par seconde de voix. **Ce qui est annoncé doit se voir ou s'entendre au même moment.**
 3. **Créer.** `rude nouveau`, puis **la voix d'abord** : sa durée et le calage de ses mots (`medias/<voix>.wav.json`) fixent le rythme des plans.
 4. **Illustrer.** Images, détourages, 3D, clips, musique, bruitages. Regarde chaque image générée avec Read avant de t'en servir ; refais-la si elle est ratée.
 5. **Monter.** Écris `projet.json`, puis `rude soustitrer`, puis `rude verifier`.
