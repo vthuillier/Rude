@@ -1,0 +1,21 @@
+{
+  "atelier": "../atelier",
+  "drawThings": "127.0.0.1:7859",
+  "ollama": { "url": "http://127.0.0.1:11434", "modeleTraduction": "ministral-3:8b" },
+  "obs": { "url": "ws://127.0.0.1:4455", "application": "outils/OBS.app" },
+  "blender": "/Applications/Blender.app/Contents/MacOS/Blender",
+  "modeles": {
+    "voix": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit",
+    "calage": "mlx-community/Qwen3-ForcedAligner-0.6B-8bit",
+    "musique": "mlx-community/stable-audio-3-small-music",
+    "bruitage": "mlx-community/stable-audio-3-small-sfx",
+    "trois_d": "stabilityai/TripoSR",
+    "whisper": "modeles/whisper/ggml-large-v3-turbo-q5_0.bin"
+  },
+  "formats": {
+    "youtube": { "largeur": 1920, "hauteur": 1080, "ips": 30 },
+    "short": { "largeur": 1080, "hauteur": 1920, "ips": 30 },
+    "carre": { "largeur": 1080, "hauteur": 1080, "ips": 30 },
+    "portrait": { "largeur": 1080, "hauteur": 1350, "ips": 30 }
+  }
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+RACINE="$(cd "$(dirname "$0")/.." && pwd -P)"
+exec node "$RACINE/src/cli.ts" "$@"

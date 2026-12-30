@@ -1,0 +1,8 @@
+[project]
+name = "rude-3d"
+version = "0.1.0"
+description = "Image vers modèle 3D (TripoSR)"
+requires-python = "==3.12.*"
+dependencies = ["torch", "torchvision", "transformers<5", "einops", "omegaconf", "trimesh", "scikit-image", "pillow", "huggingface-hub", "safetensors", "numpy", "scipy"]
+[tool.uv]
+package = false

@@ -1,0 +1,24 @@
+{
+  "name": "rude",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Studio vidéo local piloté par Claude Code",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "bin": {
+    "rude": "./bin/rude"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "types": "tsc -p ."
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

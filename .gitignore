@@ -1,0 +1,10 @@
+node_modules/
+.venv/
+.cache/
+modeles/
+outils/
+__pycache__/
+.DS_Store
+projets/*/medias/
+projets/*/rendus/
+*.log

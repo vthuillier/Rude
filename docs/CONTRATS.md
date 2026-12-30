@@ -1,0 +1,42 @@
+# Contrats entre modules
+
+Signatures attendues par `src/cli.ts`. Types dans `src/noyau/types.ts`. Tout échec attendu lève `ErreurRude`.
+
+```ts
+// src/rendu/index.ts
+rendre(nom, { sortie?, brouillon?, format?, de?, a? }): Promise<{ fichier, duree, images, largeur, hauteur, secondesDeCalcul }>
+apercu(nom, temps: number[], { format?, sortie? }): Promise<{ fichier }>   // 1 temps = 1 image, plusieurs = planche légendée
+
+// src/generation/atelier.ts
+genererImage(nom, { prompt, fichier, format?, qualite?: 'standard' | 'photo-rapide' | 'photo', graine? }): Promise<Media>
+retoucherImage(nom, { prompt, images: string[], fichier, graine? }): Promise<Media>
+genererClip(nom, { prompt, image?, secondes?, fichier, graine?, format? }): Promise<Media>
+detourer(nom, { image, fichier? }): Promise<Media>
+etatAtelier(): Promise<{ ok, detail }>
+
+// src/generation/trois_d.ts
+modele3d(nom, { image, fichier?, resolution? }): Promise<Media>                // .glb
+scene3d(nom, { glb?, texte?, script?, duree, mouvement?, ambiance?, fond?, transparent?, largeur?, hauteur?, ips?, fichier? }): Promise<Media>
+
+// src/generation/son.ts
+genererVoix(nom, { texte, voix?, langue?, style?, fichier, graine? }): Promise<Media>   // la fiche contient `mots`
+genererMusique(nom, { prompt, duree, fichier, graine? }): Promise<Media>
+genererBruitage(nom, { prompt, duree, fichier, graine? }): Promise<Media>
+VOIX: Record<string, string>                                                   // nom -> description
+
+// src/langue/index.ts
+transcrire(nom, { source, langue?, fichier? }): Promise<{ fichier, segments }>
+sousTitrerProjet(nom): Promise<{ fichier, segments }>     // depuis le calage des voix, sans retranscrire
+traduire(nom, { vers, source?, textes?: string[] }): Promise<{ fichier, segments }>
+exporter(nom, { source, format: 'srt' | 'vtt' }): Promise<{ fichier }>
+
+// src/capture/obs.ts
+configurerObs(), etatObs(), demarrerCapture(), arreterCapture(nom, fichier): Promise<Media>
+
+// src/controle/docteur.ts
+docteur(): Promise<{ ok, points: { nom, ok, detail, aide? }[] }>
+// src/controle/controle.ts
+controler(fichier, attendu?): Promise<{ ok, mesures, problemes: string[] }>
+
+type Media = { source: string /* relatif au projet */, chemin: string, duree?, largeur?, hauteur? }
+```
