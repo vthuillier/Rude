@@ -62,8 +62,9 @@ export function creerSousTitres(sousTitres: SousTitres, choix: StyleSousTitres, 
   const parLigne = choix.motsParLigne ?? { karaoke: 3, classique: 7, mot: 1 }[modele];
   const active = choix.couleurActive ?? '#ffe14d';
   const largeurMax = W * (vertical ? 0.8 : 0.84);
-  // Zone sûre : le bas d'un format vertical est couvert par la légende et les boutons.
-  const haut = H * (vertical ? 0.1 : 0.05), bas = H * (vertical ? 0.78 : 0.95);
+  // Zone sûre : le bas d'un format vertical est couvert par la légende et les boutons. Une position choisie dans le projet passe avant.
+  const libre = choix.y !== undefined;
+  const haut = H * (vertical && !libre ? 0.1 : 0.05), bas = H * (vertical && !libre ? 0.78 : 0.95);
   const centre = (choix.y ?? (vertical ? 0.68 : H >= W ? 0.8 : 0.84)) * H;
   const ecrans = ecransDe(sousTitres, modele === 'mot' ? 1 : modele === 'classique' ? parLigne * 2 : parLigne);
 
