@@ -181,11 +181,11 @@ const COMMANDES: Record<string, Commande> = {
     faire: async ([f]) => (await import('./controle/controle.ts')).controler(resolve(f!)),
   },
   obs: {
-    usage: 'obs configurer | etat | demarrer | arreter <projet> --fichier nom', aide: 'Capture d’écran avec OBS', args: 1,
-    options: { fichier: T },
+    usage: 'obs configurer [--activer-serveur] | etat | demarrer | arreter <projet> --fichier nom', aide: 'Capture d’écran avec OBS', args: 1,
+    options: { fichier: T, 'activer-serveur': B },
     faire: async ([action, nom], o) => {
       const obs = await import('./capture/obs.ts');
-      if (action === 'configurer') return obs.configurerObs();
+      if (action === 'configurer') return obs.configurerObs({ activerServeur: o['activer-serveur'] === true });
       if (action === 'etat') return obs.etatObs();
       if (action === 'demarrer') return obs.demarrerCapture();
       if (action === 'arreter') {

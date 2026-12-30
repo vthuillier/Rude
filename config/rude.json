@@ -2,7 +2,7 @@
   "atelier": "../atelier",
   "drawThings": "127.0.0.1:7859",
   "ollama": { "url": "http://127.0.0.1:11434", "modeleTraduction": "ministral-3:8b" },
-  "obs": { "url": "ws://127.0.0.1:4455", "application": "outils/OBS.app" },
+  "obs": { "url": "ws://127.0.0.1:4455", "application": "/Applications/OBS.app" },
   "blender": "/Applications/Blender.app/Contents/MacOS/Blender",
   "modeles": {
     "voix": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit",
