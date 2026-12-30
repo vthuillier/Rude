@@ -1,7 +1,8 @@
 """Scène 3D animée. Lancé par :
     blender -b --factory-startup --python-exit-code 1 --python blender/scene.py -- <demande.json>
 
-Demande : {glb | texte | script, images, largeur, hauteur, ips, mouvement, ambiance, fond, transparent, qualite, zone, polices, dossier}
+Demande : {glb | texte | script, images, largeur, hauteur, ips, mouvement, ambiance, fond, transparent, qualite, zone, gestes, choix, polices, dossier}
+gestes : {ancres, poses} calculés par src/generation/gestes.ts, pour un modèle articulé. choix : seules images à rendre (aperçu).
 Écrit dossier/00001.png… (RGBA si transparent). La progression part sur stderr (préfixe « rude: »).
 
 Script libre : exécuté avec `bpy`, `mathutils`, `scene` et `infos`. Les objets qu'il crée forment le sujet, cadré et
@@ -369,6 +370,67 @@ def etat(mouvement, i, n, est_texte):
     return e
 
 
+def animer_squelette(scene, gestes):
+    """Une clé par image et par os. Les angles suivent les axes du modèle au repos ; un os ancré garde sa place."""
+    squelette = next((o for o in scene.objects if o.type == "ARMATURE"), None)
+    if squelette is None:
+        raise SystemExit("Ce modèle n'a pas de squelette : passez-le d'abord dans rude articuler.")
+    os_ = squelette.pose.bones
+    inconnus = ({n for p in gestes["poses"] for n in p} | set(gestes["ancres"])) - set(os_.keys())
+    if inconnus:
+        raise SystemExit(f"Os inconnus : {', '.join(sorted(inconnus))}. Os du modèle : {', '.join(sorted(os_.keys()))}")
+    for o in scene.objects:
+        for m in o.modifiers:
+            if m.type == "ARMATURE":
+                m.use_deform_preserve_volume = True  # sinon les coudes s'aplatissent
+    cibles = {}
+    for nom in gestes["ancres"]:
+        os = os_[nom]
+        if os.parent is None or os.parent.parent is None:
+            raise SystemExit(f"« {nom} » ne peut pas être ancré : il lui faut deux os au-dessus de lui.")
+        cible = bpy.data.objects.new(f"ancre-{nom}", None)
+        scene.collection.objects.link(cible)
+        cible.parent = squelette
+        cible.rotation_mode = "QUATERNION"
+        ik = os.parent.constraints.new("IK")
+        ik.target, ik.chain_count = cible, 2
+        rotation = os.constraints.new("COPY_ROTATION")
+        rotation.target = cible
+        cibles[nom] = cible
+    repos = {b.name: (b.bone.matrix_local.to_quaternion(), b.bone.matrix_local.to_translation()) for b in os_}
+    utiles = sorted({n for p in gestes["poses"] for n in p} | set(cibles))
+    for nom in utiles:
+        os_[nom].rotation_mode = "QUATERNION"
+    for i, pose in enumerate(gestes["poses"]):
+        for nom in utiles:
+            g = pose.get(nom, {})
+            tour = mathutils.Euler([math.radians(g.get(k, 0)) for k in "xyz"], "XYZ").to_quaternion()
+            glisse = Vector([g.get(k, 0) for k in ("dx", "dy", "dz")])
+            base, place = repos[nom]
+            if nom in cibles:
+                objet, objet.location, objet.rotation_quaternion = cibles[nom], place + glisse, tour @ base
+            else:
+                objet = os_[nom]
+                objet.rotation_quaternion = base.inverted() @ tour @ base
+                objet.location = base.inverted() @ glisse
+            objet.keyframe_insert("rotation_quaternion", frame=i + 1)
+            objet.keyframe_insert("location", frame=i + 1)
+
+
+def points_animes(scene, objets, images):
+    """Points du sujet à une douzaine d'instants : le cadrage contient tous les gestes."""
+    points = []
+    for image in sorted({1 + round(k * (images - 1) / 11) for k in range(12)}):
+        scene.frame_set(image)
+        graphe = bpy.context.evaluated_depsgraph_get()
+        for o in objets:
+            if o.type == "MESH":
+                e = o.evaluated_get(graphe)
+                points += [e.matrix_world @ v.co for v in list(e.data.vertices)[::max(1, len(e.data.vertices) // 300)]]
+    scene.frame_set(1)
+    return points
+
+
 def main():
     with open(sys.argv[sys.argv.index("--") + 1], encoding="utf8") as f:
         d = json.load(f)
@@ -384,6 +446,8 @@ def main():
     camera_imposee = False
     if d.get("glb"):
         importer_glb(d["glb"])
+        if d.get("gestes"):
+            animer_squelette(scene, d["gestes"])
     elif d.get("texte"):
         creer_texte(scene, d["texte"], a, d["polices"], aspect)
     else:
@@ -414,6 +478,8 @@ def main():
     points = points_de(sujet)
     bas, haut = bornes(points)
     centre = (bas + haut) / 2
+    if d.get("gestes"):
+        points = points_animes(scene, sujet, images)
     flotte = d["mouvement"] == "flottement" and not camera_imposee
     # Le sujet ne touche pas le sol quand il flotte ; un texte non plus.
     niveau_sol = bas.z - (0.3 if flotte else 0.12 if d.get("texte") else 0.0)
@@ -533,6 +599,12 @@ def main():
     scene.view_settings.view_transform = "Khronos PBR Neutral"
     rendu.filepath = os.path.join(d["dossier"], "")
     bpy.app.handlers.render_write.append(lambda s, *_: dire(f"image {s.frame_current}/{images}"))
+    if d.get("choix"):
+        for rang, image in enumerate(d["choix"], 1):
+            scene.frame_set(image)
+            rendu.filepath = os.path.join(d["dossier"], f"{rang:04d}.png")
+            bpy.ops.render.render(write_still=True)
+        return
     dire(f"rendu de {images} images en {largeur}x{hauteur}")
     bpy.ops.render.render(animation=True)
 

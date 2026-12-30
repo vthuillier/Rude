@@ -47,6 +47,7 @@ Valentin, développeur full-stack et opérateur système. Il parle à Claude Cod
 | F19 | Animations calées sur le rythme et l'énergie d'un son | oui |
 | F20 | Effets sur tout le cadre : bloom, vignette | oui |
 | F21 | Particules, shaders et fonds animés sur le GPU | oui |
+| F22 | Personnage 3D articulé, animé par des gestes, sur la musique | oui |
 | F12 | Doublage dans une autre langue avec recalage du montage | plus tard |
 | F13 | Publication sur les plateformes | plus tard, jamais sans accord explicite |
 

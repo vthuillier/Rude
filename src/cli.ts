@@ -129,15 +129,21 @@ const COMMANDES: Record<string, Commande> = {
       return (await import('./generation/trois_d.ts')).modele3d(nom!, demande as Demande);
     },
   },
+  articuler: {
+    usage: 'articuler <projet> --glb medias/a.glb [--squelette squelette.json] [--fichier nom]', aide: 'Donne un squelette à un modèle 3D ; sans --squelette : vues graduées pour placer les os', args: 1,
+    options: { glb: T, squelette: T, fichier: T },
+    faire: async ([nom], o) => (await import('./generation/trois_d.ts')).articuler(nom!, sansVide({ glb: requis(o, 'glb'), squelette: texte(o, 'squelette'), fichier: texte(o, 'fichier') })),
+  },
   scene3d: {
-    usage: 'scene3d <projet> (--glb medias/a.glb | --texte "…" | --script s.py) --duree 4 [--mouvement …] [--ambiance …] [--fond #…] [--transparent] [--qualite rapide|standard|haute] [--zone 0.25,0.78]', aide: 'Rend une scène 3D animée avec Blender', args: 1,
-    options: { glb: T, texte: T, script: T, duree: T, mouvement: T, ambiance: T, fond: T, transparent: B, largeur: T, hauteur: T, ips: T, fichier: T, qualite: T, zone: T },
+    usage: 'scene3d <projet> (--glb medias/a.glb | --texte "…" | --script s.py) --duree 4 [--mouvement …] [--ambiance …] [--fond #…] [--transparent] [--qualite rapide|standard|haute] [--zone 0.25,0.78] [--gestes danse.mjs [--son <id de piste> --debut 3.5] [--parametres \'{…}\']] [--t 0,1,2]', aide: 'Rend une scène 3D animée avec Blender ; --gestes anime un modèle articulé ; --t : aperçu de ces instants', args: 1,
+    options: { glb: T, texte: T, script: T, duree: T, mouvement: T, ambiance: T, fond: T, transparent: B, largeur: T, hauteur: T, ips: T, fichier: T, qualite: T, zone: T, gestes: T, son: T, debut: T, parametres: T, t: T },
     faire: async ([nom], o) => {
-      type Demande = Parameters<typeof import('./generation/trois_d.ts').scene3d>[1];
+      type Demande = Parameters<typeof import('./generation/trois_d.ts').scene3d>[1] & { instants?: number[] };
       const demande = sansVide({
         glb: texte(o, 'glb'), texte: texte(o, 'texte'), script: texte(o, 'script'), duree: nombreRequis(o, 'duree'), mouvement: texte(o, 'mouvement'), ambiance: texte(o, 'ambiance'),
         fond: texte(o, 'fond'), transparent: o.transparent === true ? true : undefined, largeur: nombre(o, 'largeur'), hauteur: nombre(o, 'hauteur'), ips: nombre(o, 'ips'), fichier: texte(o, 'fichier'),
         qualite: texte(o, 'qualite'), zone: texte(o, 'zone')?.split(',').map(Number),
+        gestes: texte(o, 'gestes'), son: texte(o, 'son'), debut: nombre(o, 'debut'), parametres: parametresDe(o), instants: texte(o, 't')?.split(',').map(Number),
       });
       return (await import('./generation/trois_d.ts')).scene3d(nom!, demande as Demande);
     },

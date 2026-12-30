@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "nom": "demo-renard",
+  "titre": "Le renard danse",
+  "langue": "fr",
+  "format": {
+    "largeur": 1080,
+    "hauteur": 1920,
+    "ips": 30
+  },
+  "fond": "#0b0824",
+  "calques": [
+    {
+      "id": "renard",
+      "type": "video",
+      "source": "medias/renard-danse-douce.mp4",
+      "debut": 0,
+      "duree": 9
+    },
+    {
+      "id": "salut",
+      "type": "texte",
+      "texte": "Salut !",
+      "taille": 0.075,
+      "graisse": 800,
+      "couleur": "#ffffff",
+      "x": 0.5,
+      "y": 0.74,
+      "debut": 0.5,
+      "duree": 1.7,
+      "animation": "mots",
+      "cadence": 0.09
+    },
+    {
+      "id": "danse",
+      "type": "texte",
+      "texte": "Maintenant, je danse",
+      "taille": 0.058,
+      "graisse": 800,
+      "couleur": "#ffffff",
+      "x": 0.5,
+      "y": 0.74,
+      "debut": 2.6,
+      "duree": 3.8,
+      "animation": "mots",
+      "cadence": 0.09
+    },
+    {
+      "id": "saut",
+      "type": "texte",
+      "texte": "Et je saute !",
+      "taille": 0.075,
+      "graisse": 800,
+      "couleur": "#ffffff",
+      "x": 0.5,
+      "y": 0.74,
+      "debut": 7,
+      "duree": 2,
+      "animation": "mots",
+      "cadence": 0.09
+    }
+  ],
+  "sons": [
+    {
+      "id": "musique",
+      "role": "musique",
+      "source": "medias/musique.wav",
+      "debut": 0,
+      "depart": 2.017,
+      "duree": 9,
+      "fonduSortie": 1.2
+    }
+  ],
+  "duree": 9,
+  "effets": {
+    "bloom": {
+      "force": 0.35,
+      "seuil": 0.75,
+      "rayon": 0.03
+    },
+    "vignette": 0.3
+  }
+}

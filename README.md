@@ -42,6 +42,16 @@ Donne le tempo, les temps et l'énergie du son ; les calques `code` s'animent de
 
 Particules, shaders et fonds animés avec three.js. Guide : `docs/EFFETS.md`. Démo : `projets/demo-effets/`.
 
+## Personnages 3D animés
+
+```sh
+./bin/rude articuler <projet> --glb medias/a.glb                              # vues graduées, pour placer les os
+./bin/rude articuler <projet> --glb medias/a.glb --squelette squelette.json   # modèle articulé
+./bin/rude scene3d <projet> --glb medias/a-articule.glb --gestes danse.mjs --son musique --duree 9
+```
+
+Guide : `docs/GESTES.md`. Démo : `projets/demo-renard/`.
+
 ## Capture d'écran avec OBS
 
 Une seule fois :
@@ -55,4 +65,4 @@ Une seule fois :
 
 ## Documents
 
-`docs/PRD.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/BACKLOG.md`, `docs/EFFETS.md`. Format du montage : `src/noyau/types.ts`.
+`docs/PRD.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/BACKLOG.md`, `docs/EFFETS.md`, `docs/GESTES.md`. Format du montage : `src/noyau/types.ts`.

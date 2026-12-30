@@ -1,15 +1,17 @@
 // Image vers modèle 3D (TripoSR) et scènes 3D animées (Blender).
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { DOSSIER_HF, lireConfig, RACINE } from '../noyau/config.ts';
-import { ErreurRude } from '../noyau/erreurs.ts';
+import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import { dire, ffmpeg, lancer, sonder } from '../noyau/processus.ts';
-import { cheminMedia, ecrireFiche, lireProjet, nouveauMedia, type Media } from '../noyau/projet.ts';
+import { cheminMedia, dossierDe, ecrireFiche, lireProjet, nouveauMedia, type Media } from '../noyau/projet.ts';
 import { avecVerrou } from '../noyau/verrou.ts';
 import { detourer, retoucherImage } from './atelier.ts';
+import { calculerGestes } from './gestes.ts';
 
-export const MOUVEMENTS = ['balancier', 'orbite', 'approche', 'recul', 'flottement', 'tourniquet', 'travelling'] as const;
+export const MOUVEMENTS = ['fixe', 'balancier', 'orbite', 'approche', 'recul', 'flottement', 'tourniquet', 'travelling'] as const;
 export const QUALITES_SCENE = ['rapide', 'standard', 'haute'] as const;
 export const AMBIANCES = ['studio', 'neon', 'coucher', 'nuit', 'clair'] as const;
 
@@ -149,6 +151,132 @@ async function modeleFin(nom: string, base: string, image: string, d: DemandeMod
   }
 }
 
+export interface Os { de: [number, number, number]; a: [number, number, number]; parent?: string; souplesse?: number; zone?: number }
+/** Repère de Blender : z vers le haut, face vers -y, x vers la gauche du personnage. */
+export interface Squelette { os: Record<string, Os>; membres?: { os: string[]; rayon: number }[] }
+
+/** Relit un squelette et dit ce qui ne va pas, avant tout calcul. */
+export function verifierSquelette(brut: unknown): Squelette {
+  const s = brut as Squelette;
+  const refuser = (m: string): never => { throw new ErreurRude(`Squelette invalide : ${m}`, 'Modèle à copier : exemples/squelette-renard.json'); };
+  if (typeof s !== 'object' || s === null || typeof s.os !== 'object' || s.os === null || !Object.keys(s.os).length) return refuser('« os » absent ou vide');
+  const point = (p: unknown) => Array.isArray(p) && p.length === 3 && p.every((x) => Number.isFinite(x));
+  for (const [nom, o] of Object.entries(s.os)) {
+    if (!point(o?.de) || !point(o.a)) refuser(`${nom} : « de » et « a » sont trois nombres`);
+    if (Math.hypot(...o.de.map((x, i) => x - o.a[i]!)) < 1e-3) refuser(`${nom} : longueur nulle`);
+    for (const cle of ['souplesse', 'zone'] as const) if (o[cle] !== undefined && !(o[cle]! > 0)) refuser(`${nom} : « ${cle} » doit être positif`);
+    const vus = new Set([nom]);
+    for (let p = o.parent; p !== undefined; p = s.os[p]!.parent) {
+      if (!s.os[p]) refuser(`${nom} : parent inconnu « ${p} »`);
+      if (vus.has(p)) refuser(`${nom} : les parents tournent en rond`);
+      vus.add(p);
+    }
+  }
+  const pris = new Set<string>();
+  for (const m of s.membres ?? []) {
+    if (!Array.isArray(m?.os) || !m.os.length || !(m.rayon > 0)) refuser('chaque membre a des « os » et un « rayon » positif');
+    m.os.forEach((n, i) => {
+      if (!s.os[n]) refuser(`membre : os inconnu « ${n} »`);
+      if (pris.has(n)) refuser(`« ${n} » est dans deux membres`);
+      pris.add(n);
+      const parent = s.os[n]!.parent;
+      if (i ? !m.os.includes(parent ?? '') : parent === undefined || m.os.includes(parent)) refuser(`membre : « ${n} » doit suivre son parent, et le premier os tenir au corps`);
+    });
+  }
+  const racines = Object.entries(s.os).filter(([, o]) => o.parent === undefined).map(([n]) => n);
+  if (racines.length !== 1) refuser(`un seul os sans parent, trouvé : ${racines.join(', ') || 'aucun'}`);
+  return s;
+}
+
+export interface DemandeArticulation { glb: string; /** Absent : rend des vues graduées pour placer les os. */ squelette?: string; fichier?: string }
+
+/** Donne un squelette à un modèle : les gestes l'animent ensuite avec `scene3d`. */
+export async function articuler(nom: string, d: DemandeArticulation): Promise<Media | { fichier: string }> {
+  lireProjet(nom);
+  const glb = existant(nom, d.glb, 'Modèle');
+  let squelette: Squelette | undefined;
+  if (d.squelette !== undefined) {
+    let brut: unknown;
+    try { brut = JSON.parse(readFileSync(existant(nom, d.squelette, 'Squelette'), 'utf8')); } catch (e) {
+      if (e instanceof ErreurRude) throw e;
+      throw new ErreurRude(`Squelette illisible : ${messageDe(e)}`);
+    }
+    squelette = verifierSquelette(brut);
+  }
+  const { blender } = lireConfig();
+  if (!existsSync(blender)) throw new ErreurRude(`Blender introuvable : ${blender}`, 'Vérifiez « blender » dans config/rude.json.');
+  const base = d.glb.split('/').pop()!.replace(/\.[^.]+$/, '');
+  const lancerBlender = async <T>(dossier: string, demande: Record<string, unknown>): Promise<T> => {
+    const fichier = join(dossier, 'demande.json');
+    writeFileSync(fichier, JSON.stringify({ glb, ...demande }));
+    const { sortie } = await lancer(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '--python', join(RACINE, 'blender/articuler.py'), '--', fichier], { delaiMs: 20 * 60_000 });
+    return JSON.parse(/^rude-resultat:(.*)$/m.exec(sortie.toString())![1]!) as T;
+  };
+  return avecVerrou(`squelette ${base}`, () => dansUnDossierProvisoire(async (dossier) => {
+    if (!squelette) {
+      const mesures = await lancerBlender<Reperes>(dossier, { vues: dossier });
+      const fichier = join(dossierDe(nom), 'rendus', `os-${base}.png`);
+      mkdirSync(join(dossierDe(nom), 'rendus'), { recursive: true });
+      writeFileSync(fichier, await graduer(dossier, mesures));
+      return { fichier, bas: mesures.bas, haut: mesures.haut };
+    }
+    const debut = Date.now();
+    const { os, membres = [] } = squelette;
+    const parties = join(dossier, 'parties.npz');
+    if (membres.length) {
+      dire('séparation des membres');
+      await python('separer.py', dossier, {
+        glb, sortie: parties,
+        membres: membres.map((m) => {
+          const parent = os[os[m.os[0]!]!.parent!]!;
+          return { os: [os[m.os[0]!]!.de, ...m.os.map((n) => os[n]!.a)], rayon: m.rayon, parent: [parent.de, parent.a] };
+        }),
+      });
+    }
+    const { chemin, relatif } = nouveauMedia(nom, d.fichier ?? `${base}-articule`, 'glb');
+    dire('pose du squelette');
+    try {
+      const mesures = await lancerBlender<Record<string, unknown>>(dossier, { sortie: chemin, parties, squelette });
+      ecrireFiche(chemin, { fichier: relatif, outil: 'Blender, squelette', cree: new Date().toISOString(), demande: { ...d, ...mesures, secondesDeCalcul: Math.round((Date.now() - debut) / 1000) } });
+    } catch (e) {
+      rmSync(chemin, { force: true }); // ce fichier vient d'être créé ici
+      throw e;
+    }
+    return { source: relatif, chemin };
+  }));
+}
+
+interface Reperes { centre: [number, number, number]; cote: number; bas: number[]; haut: number[] }
+
+/** Face et profil côte à côte, avec une graduation : de quoi lire la position de chaque articulation. */
+async function graduer(dossier: string, { centre, cote }: Reperes): Promise<Buffer> {
+  const T = 1000;
+  const c = createCanvas(T * 2, T);
+  const x = c.getContext('2d');
+  const pas = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10].find((p) => cote / p <= 26) ?? cote / 20;
+  const ecrire = (v: number) => v.toFixed(pas < 0.1 ? 2 : 1);
+  x.font = '17px Arial';
+  for (const [i, [vue, axe]] of ([['face', 0], ['cote', 1]] as const).entries()) {
+    x.save();
+    x.beginPath(); x.rect(i * T, 0, T, T); x.clip();
+    x.drawImage(await loadImage(join(dossier, `${vue}.png`)), i * T, 0);
+    x.strokeStyle = 'rgba(0,200,255,0.4)';
+    x.fillStyle = '#ffee00';
+    for (const [milieu, horizontal] of [[centre[axe], true], [centre[2], false]] as const) {
+      for (let v = Math.ceil((milieu - cote / 2) / pas) * pas; v < milieu + cote / 2; v += pas) {
+        const q = T / 2 + ((v - milieu) / cote) * T * (horizontal ? 1 : -1);
+        x.beginPath();
+        if (horizontal) { x.moveTo(i * T + q, 0); x.lineTo(i * T + q, T); x.fillText(ecrire(v), i * T + q - 14, T - 8); }
+        else { x.moveTo(i * T, q); x.lineTo(i * T + T, q); x.fillText(ecrire(v), i * T + 4, q + 6); }
+        x.stroke();
+      }
+    }
+    x.fillText(vue === 'face' ? 'FACE : x en bas, z à gauche' : 'PROFIL (vu de sa gauche) : y en bas, z à gauche', i * T + 60, 24);
+    x.restore();
+  }
+  return c.encode('png');
+}
+
 export interface DemandeScene {
   glb?: string; texte?: string; script?: string;
   duree: number;
@@ -163,6 +291,14 @@ export interface DemandeScene {
   qualite?: (typeof QUALITES_SCENE)[number];
   /** Bande verticale occupée par le sujet, en fractions de la hauteur : [0.25, 0.78] laisse le haut libre pour un titre. */
   zone?: [number, number];
+  /** Module du projet qui exporte `pose({ t, … })` : anime un modèle articulé (`rude articuler`). */
+  gestes?: string;
+  /** `id` d'une piste de `sons` que les gestes écoutent, et seconde du montage où la scène sera placée. */
+  son?: string;
+  debut?: number;
+  parametres?: Record<string, unknown>;
+  /** Aperçu de ces instants dans rendus/, au lieu de la vidéo. */
+  instants?: number[];
 }
 
 /** Vérifie la demande et complète les valeurs absentes (format : celui du projet). */
@@ -171,7 +307,7 @@ export function preparerScene(nom: string, d: DemandeScene) {
   if (sujets.length !== 1) throw new ErreurRude('Il faut un seul sujet : glb, texte ou script');
   if (d.texte !== undefined && !d.texte.trim()) throw new ErreurRude('Texte vide');
   if (!Number.isFinite(d.duree) || d.duree <= 0 || d.duree > 60) throw new ErreurRude(`Durée invalide : ${d.duree}`, 'En secondes, plus de 0 et au plus 60.');
-  const mouvement = d.mouvement ?? (d.glb !== undefined ? 'balancier' : d.texte !== undefined ? 'approche' : 'orbite');
+  const mouvement = d.mouvement ?? (d.gestes !== undefined ? 'fixe' : d.glb !== undefined ? 'balancier' : d.texte !== undefined ? 'approche' : 'orbite');
   if (!MOUVEMENTS.includes(mouvement)) throw new ErreurRude(`Mouvement inconnu : ${mouvement}`, `Mouvements : ${MOUVEMENTS.join(', ')}`);
   const ambiance = d.ambiance ?? 'studio';
   if (!AMBIANCES.includes(ambiance)) throw new ErreurRude(`Ambiance inconnue : ${ambiance}`, `Ambiances : ${AMBIANCES.join(', ')}`);
@@ -182,6 +318,9 @@ export function preparerScene(nom: string, d: DemandeScene) {
     const [debut, fin] = d.zone;
     if (d.zone.length !== 2 || !(debut >= 0 && fin <= 1 && fin - debut >= 0.05)) throw new ErreurRude(`Zone invalide : ${d.zone.join(',')}`, 'Deux fractions de la hauteur, début puis fin : 0.25,0.78.');
   }
+  if (d.gestes !== undefined && d.glb === undefined) throw new ErreurRude('--gestes demande un modèle articulé', 'Donnez --glb, créé par rude articuler.');
+  if (d.gestes === undefined && (d.son !== undefined || d.debut !== undefined || d.parametres !== undefined)) throw new ErreurRude('--son, --debut et --parametres ne servent qu’avec --gestes');
+  if (d.instants && (!d.instants.length || d.instants.some((t) => !Number.isFinite(t) || t < 0 || t > d.duree))) throw new ErreurRude('Instants invalides', `Secondes de 0 à ${d.duree}, séparées par des virgules.`);
   const format = lireProjet(nom).format;
   const largeur = d.largeur ?? format.largeur;
   const hauteur = d.hauteur ?? format.hauteur;
@@ -205,8 +344,13 @@ export function preparerScene(nom: string, d: DemandeScene) {
   };
 }
 
-export async function scene3d(nom: string, d: DemandeScene): Promise<Media> {
+export function scene3d(nom: string, d: DemandeScene & { instants?: undefined }): Promise<Media>;
+export function scene3d(nom: string, d: DemandeScene): Promise<Media | { fichier: string }>;
+export async function scene3d(nom: string, d: DemandeScene): Promise<Media | { fichier: string }> {
   const scene = preparerScene(nom, d);
+  const gestes = d.gestes === undefined ? undefined : await calculerGestes(nom, d, scene.images, scene.ips);
+  // Images demandées pour un aperçu, numérotées à partir de 1.
+  const choix = d.instants?.map((t) => Math.min(scene.images, Math.round(t * scene.ips) + 1));
   const blender = lireConfig().blender;
   if (!existsSync(blender)) throw new ErreurRude(`Blender introuvable : ${blender}`, 'Vérifiez « blender » dans config/rude.json.');
   const base = d.fichier ?? (d.glb !== undefined ? `${d.glb.split('/').pop()!.replace(/\.[^.]+$/, '')}-3d` : d.texte !== undefined ? `texte-${d.texte.slice(0, 30)}` : 'scene-3d');
@@ -214,10 +358,17 @@ export async function scene3d(nom: string, d: DemandeScene): Promise<Media> {
   return avecVerrou(`scène 3D ${base}`, () => dansUnDossierProvisoire(async (dossier) => {
     const debut = Date.now();
     const demande = join(dossier, 'demande.json');
-    writeFileSync(demande, JSON.stringify({ ...scene, dossier, polices: join(RACINE, 'polices') }));
+    writeFileSync(demande, JSON.stringify({ ...scene, gestes, choix, dossier, polices: join(RACINE, 'polices') }));
     await lancer(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '--python', join(RACINE, 'blender/scene.py'), '--', demande], {
       surLigne: relayer, delaiMs: 60 * 60_000,
     });
+    if (choix) {
+      const fichier = join(dossierDe(nom), 'rendus', `scene-${base}.png`);
+      mkdirSync(join(dossierDe(nom), 'rendus'), { recursive: true });
+      const colonnes = Math.min(choix.length, 5);
+      await ffmpeg(['-start_number', '1', '-i', join(dossier, '%04d.png'), '-vf', `scale=${choix.length === 1 ? 'iw' : 360}:-2,tile=${colonnes}x${Math.ceil(choix.length / colonnes)}`, '-frames:v', '1', fichier]);
+      return { fichier };
+    }
     const { chemin, relatif } = nouveauMedia(nom, base, scene.transparent ? 'mov' : 'mp4');
     dire('encodage');
     const codec = scene.transparent

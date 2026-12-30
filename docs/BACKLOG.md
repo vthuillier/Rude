@@ -45,8 +45,10 @@
 - [x] A5 Démo qui réunit les quatre (`projets/demo-rythme`)
 - [x] A6 `rude effet` : three.js pour particules, shaders et fonds, avec transparence et écoute du son
 - [x] A7 Démo `projets/demo-effets` : galaxie, mot en particules, renard Blender sur décor réactif
+- [x] A8 `rude articuler` et `scene3d --gestes` : personnage 3D animé sur la musique (`projets/demo-renard`)
 
 ## À vérifier
+- [ ] `rude articuler` sur un autre personnage que le renard (autres proportions, bras écartés)
 - [ ] Calage sur la musique : regarder et écouter `demo-rythme` et `demo-effets` ; essayer un morceau au tempo irrégulier
 - [ ] `rude rythme` sur un son très long : mémoire proportionnelle à la durée (1,4 à 1,8 Go pour 10 min)
 - [ ] Voix françaises : écoute par Valentin (la mesure ne détecte pas un accent léger)
@@ -57,6 +59,7 @@
 - [ ] `scripts/installer.sh` : jamais exécuté en entier
 
 ## Plus tard
+- [ ] Personnages : clignement des yeux et bouche calée sur la voix
 - [ ] `rude effet` : modèles .glb, si l'attente de Blender devient gênante
 - [ ] Suivi du cadre sur deux visages (`cadreVisage` ne suit que le principal ; décalage réglé à la main dans `rush-tel`)
 - [ ] 3D : gros plans plus nets, calcul plus court que 15 à 25 min
