@@ -1,9 +1,13 @@
-// Le format de `projet.json`. Positions et tailles sont des fractions du cadre (0 à 1), les temps des secondes.
+// Le format de `projet.json`. Les temps sont des secondes, les longueurs des fractions, jamais des pixels :
+// x, y, largeur, hauteur, largeurMax : fractions de la largeur ou de la hauteur du cadre ;
+// taille, epaisseur, flou, dx, dy, marge, arrondi : fractions du petit côté du cadre (contour fin : 0.004).
+// Effets « glisser-* » : sens du mouvement (glisser-haut entre par le bas et sort par le haut).
+// Passages : courbe « douce » par défaut.
 
 export type Couleur = string; // toute couleur CSS : #ff8800, rgba(…)
 export type Courbe = 'lineaire' | 'douce' | 'entree' | 'sortie' | 'rebond' | 'elastique';
 
-/** Une valeur qui change dans le temps. `t` est compté depuis le début du calque. */
+/** Une valeur qui change dans le temps. `t` est compté depuis le début du calque ; `courbe` est celle du trajet qui arrive à cette clé, linéaire par défaut. */
 export interface Cle { t: number; v: number; courbe?: Courbe }
 
 export type Effet =
@@ -61,6 +65,8 @@ export interface CalqueVideo extends CalqueBase, Boite {
   fin?: 'figer' | 'boucler' | 'masquer';
   /** Gain du son de la source en dB. Absent : son coupé. */
   gain?: number;
+  /** Quelqu'un parle dans la vidéo : la musique baisse sous sa voix. */
+  parle?: boolean;
 }
 
 export interface CalqueTexte extends CalqueBase {

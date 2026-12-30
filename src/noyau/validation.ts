@@ -30,11 +30,13 @@ const objet = (champs: Record<string, Test>): Test => (v) => {
   return null;
 };
 
+/** Fraction du petit côté : une valeur au-delà est presque toujours une erreur d'unité (des pixels). */
+const fraction = nombre(0, 0.5);
 const courbe = parmi('lineaire', 'douce', 'entree', 'sortie', 'rebond', 'elastique');
 const effet = parmi('fondu', 'zoom', 'rebond', 'flou', 'glisser-haut', 'glisser-bas', 'glisser-gauche', 'glisser-droite', 'balayage-droite', 'balayage-gauche', 'balayage-haut', 'balayage-bas');
 const passage = objet({ 'effet!': effet, 'duree!': nombre(0.01), courbe });
 const cles = liste(objet({ 't!': nombre(0), 'v!': nombre(), courbe }), 1);
-const contour = objet({ 'couleur!': texte, 'epaisseur!': nombre(0) });
+const contour = objet({ 'couleur!': texte, 'epaisseur!': fraction });
 const vue = objet({ 'zoom!': nombre(1), 'x!': nombre(0, 1), 'y!': nombre(0, 1) });
 
 const base = {
@@ -47,11 +49,11 @@ const boite = { largeur: nombre(0.001), hauteur: nombre(0.001), cadrage: parmi('
 
 const CALQUES: Record<string, Test> = {
   image: objet({ ...base, ...boite, 'source!': texte, camera: objet({ 'de!': vue, 'a!': vue, courbe }) }),
-  video: objet({ ...base, ...boite, 'source!': texte, depart: nombre(0), vitesse: nombre(0.05, 20), fin: parmi('figer', 'boucler', 'masquer'), gain: nombre(-60, 20) }),
+  video: objet({ ...base, ...boite, 'source!': texte, depart: nombre(0), vitesse: nombre(0.05, 20), fin: parmi('figer', 'boucler', 'masquer'), gain: nombre(-60, 20), parle: booleen }),
   texte: objet({
     ...base, 'texte!': texte, police: texte, graisse: nombre(100, 1000), taille: nombre(0.005, 2), couleur: texte, contour,
-    ombre: objet({ 'couleur!': texte, 'flou!': nombre(0), dx: nombre(), dy: nombre() }),
-    fond: objet({ 'couleur!': texte, marge: nombre(0), arrondi: nombre(0) }),
+    ombre: objet({ 'couleur!': texte, 'flou!': fraction, dx: nombre(-0.5, 0.5), dy: nombre(-0.5, 0.5) }),
+    fond: objet({ 'couleur!': texte, marge: fraction, arrondi: nombre(0, 1) }),
     alignement: parmi('gauche', 'centre', 'droite'), largeurMax: nombre(0.05), interligne: nombre(0.5, 4),
     animation: parmi('aucune', 'mots', 'lettres', 'machine'), cadence: nombre(0.005),
   }),

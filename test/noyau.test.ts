@@ -71,3 +71,10 @@ test('un programme qui échoue rend son message', async () => {
   await assert.rejects(lancer('programme-absent', []), /introuvable/);
   await assert.rejects(lancer('sleep', ['5'], { delaiMs: 50 }), /délai/);
 });
+
+test('des pixels à la place d’une fraction sont refusés', () => {
+  const p = lireProjet('essai');
+  const contour = (epaisseur: number) => erreursDe({ ...p, calques: [{ id: 'a', type: 'texte', texte: 'x', debut: 0, duree: 1, contour: { couleur: '#000', epaisseur } }] });
+  assert.match(contour(4)[0]!, /epaisseur : nombre attendu.*au plus 0.5/);
+  assert.deepEqual(contour(0.004), []);
+});
