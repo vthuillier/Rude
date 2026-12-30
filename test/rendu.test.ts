@@ -88,7 +88,7 @@ test('les couleurs et les instants sont fidèles, le fichier est étiqueté bt70
 test('extrait, brouillon et format', async () => {
   const e = await rendre('couleurs', { de: 0.5, a: 1.5, brouillon: true });
   assert.deepEqual([e.images, e.duree, e.largeur, e.hauteur], [30, 1, 160, 284]);
-  assert.match(e.fichier, /couleurs-320x568-brouillon\.mp4$/);
+  assert.match(e.fichier, /couleurs-320x568-extrait-brouillon\.mp4$/);
   proche((await pixels(e.fichier, 0.2)).en(0.5, 0.5), [200, 50, 20]);
   proche((await pixels(e.fichier, 0.8)).en(0.5, 0.5), [20, 100, 200]);
   assert.ok(Math.abs((await sonder(e.fichier)).duree - 1) < 0.05);
