@@ -88,6 +88,16 @@ const COMMANDES: Record<string, Commande> = {
     options: { image: T, fichier: T },
     faire: async ([nom], o) => (await import('./generation/atelier.ts')).detourer(nom!, sansVide({ image: requis(o, 'image'), fichier: texte(o, 'fichier') })),
   },
+  visages: {
+    usage: 'visages <projet> --source medias/a.mp4', aide: 'Visage principal d’une vidéo, environ 5 mesures par seconde', args: 1,
+    options: { source: T },
+    faire: async ([nom], o) => (await import('./montage/visages.ts')).visages(projets.cheminMedia(nom!, requis(o, 'source'))),
+  },
+  'detourer-video': {
+    usage: 'detourer-video <projet> --source medias/a.mp4 [--depart 3 --duree 5] [--fichier nom]', aide: 'Isole la personne d’une vidéo (.mov transparent, son conservé)', args: 1,
+    options: { source: T, depart: T, duree: T, fichier: T },
+    faire: async ([nom], o) => (await import('./generation/detourage-video.ts')).detourerVideo(nom!, sansVide({ source: requis(o, 'source'), depart: nombre(o, 'depart'), duree: nombre(o, 'duree'), fichier: texte(o, 'fichier') })),
+  },
   clip: {
     usage: 'clip <projet> --prompt "…" --fichier nom [--image medias/a.png] [--secondes 2]', aide: 'Génère un clip vidéo (plusieurs minutes de calcul)', args: 1,
     options: { prompt: T, fichier: T, image: T, secondes: T, format: T, graine: T },
@@ -99,18 +109,25 @@ const COMMANDES: Record<string, Commande> = {
     faire: async ([nom], o) => (await import('./generation/ralenti.ts')).ralentir(nom!, sansVide({ source: requis(o, 'source'), vitesse: nombre(o, 'vitesse'), fichier: texte(o, 'fichier') })),
   },
   modele3d: {
-    usage: 'modele3d <projet> --image medias/a.png [--fichier nom] [--resolution 256]', aide: 'Transforme une image en modèle 3D (.glb)', args: 1,
-    options: { image: T, fichier: T, resolution: T },
-    faire: async ([nom], o) => (await import('./generation/trois_d.ts')).modele3d(nom!, sansVide({ image: requis(o, 'image'), fichier: texte(o, 'fichier'), resolution: nombre(o, 'resolution') })),
+    usage: 'modele3d <projet> --image medias/a.png [--fichier nom] [--description "a vintage camera"] [--graine 42] [--qualite haute|rapide] [--resolution 256]', aide: 'Transforme une image en modèle 3D texturé (.glb) ; « rapide » : ébauche en 15 s', args: 1,
+    options: { image: T, fichier: T, resolution: T, qualite: T, description: T, graine: T },
+    faire: async ([nom], o) => {
+      type Demande = Parameters<typeof import('./generation/trois_d.ts').modele3d>[1];
+      const demande = sansVide({
+        image: requis(o, 'image'), fichier: texte(o, 'fichier'), resolution: nombre(o, 'resolution'), qualite: texte(o, 'qualite'), description: texte(o, 'description'), graine: nombre(o, 'graine'),
+      });
+      return (await import('./generation/trois_d.ts')).modele3d(nom!, demande as Demande);
+    },
   },
   scene3d: {
-    usage: 'scene3d <projet> (--glb medias/a.glb | --texte "…" | --script s.py) --duree 4 [--mouvement …] [--ambiance …] [--fond #…] [--transparent]', aide: 'Rend une scène 3D animée avec Blender', args: 1,
-    options: { glb: T, texte: T, script: T, duree: T, mouvement: T, ambiance: T, fond: T, transparent: B, largeur: T, hauteur: T, ips: T, fichier: T },
+    usage: 'scene3d <projet> (--glb medias/a.glb | --texte "…" | --script s.py) --duree 4 [--mouvement …] [--ambiance …] [--fond #…] [--transparent] [--qualite rapide|standard|haute] [--zone 0.25,0.78]', aide: 'Rend une scène 3D animée avec Blender', args: 1,
+    options: { glb: T, texte: T, script: T, duree: T, mouvement: T, ambiance: T, fond: T, transparent: B, largeur: T, hauteur: T, ips: T, fichier: T, qualite: T, zone: T },
     faire: async ([nom], o) => {
       type Demande = Parameters<typeof import('./generation/trois_d.ts').scene3d>[1];
       const demande = sansVide({
         glb: texte(o, 'glb'), texte: texte(o, 'texte'), script: texte(o, 'script'), duree: nombreRequis(o, 'duree'), mouvement: texte(o, 'mouvement'), ambiance: texte(o, 'ambiance'),
         fond: texte(o, 'fond'), transparent: o.transparent === true ? true : undefined, largeur: nombre(o, 'largeur'), hauteur: nombre(o, 'hauteur'), ips: nombre(o, 'ips'), fichier: texte(o, 'fichier'),
+        qualite: texte(o, 'qualite'), zone: texte(o, 'zone')?.split(',').map(Number),
       });
       return (await import('./generation/trois_d.ts')).scene3d(nom!, demande as Demande);
     },
@@ -134,6 +151,35 @@ const COMMANDES: Record<string, Commande> = {
     usage: 'bruitage <projet> --prompt "…" --duree 4 --fichier nom [--graine n]', aide: 'Bruitage ou ambiance (prompt en anglais)', args: 1,
     options: { prompt: T, duree: T, fichier: T, graine: T },
     faire: async ([nom], o) => (await import('./generation/son.ts')).genererBruitage(nom!, sansVide({ prompt: requis(o, 'prompt'), duree: nombreRequis(o, 'duree'), fichier: requis(o, 'fichier'), graine: nombre(o, 'graine') })),
+  },
+  importer: {
+    usage: 'importer <projet> <fichier…>', aide: 'Importe vidéos, sons ou photos (les originaux ne sont jamais modifiés)', args: 2,
+    faire: async ([nom, ...fichiers]) => (await import('./montage/index.ts')).importer(nom!, fichiers),
+  },
+  analyser: {
+    usage: 'analyser <projet> --source medias/rush.mov [--langue fr] [--contexte "noms propres…"]', aide: 'Paroles, silences, hésitations, plans, visages : analyses/<média>.txt à lire', args: 1,
+    options: { source: T, langue: T, contexte: T },
+    faire: async ([nom], o) => (await import('./montage/index.ts')).analyser(nom!, sansVide({ source: requis(o, 'source'), langue: texte(o, 'langue'), contexte: texte(o, 'contexte') })),
+  },
+  derusher: {
+    usage: 'derusher <projet> --source medias/rush.mov [--rythme naturel|serre]', aide: 'Propose un plan de coupe (montages/<média>.json) à relire et corriger', args: 1,
+    options: { source: T, rythme: T },
+    faire: async ([nom], o) => (await import('./montage/index.ts')).derusher(nom!, sansVide({ source: requis(o, 'source'), rythme: texte(o, 'rythme') as 'naturel' | 'serre' | undefined })),
+  },
+  assembler: {
+    usage: 'assembler <projet> --plan montages/rush.json [--debut 0] [--zooms] [--suivre-visage] [--remplacer]', aide: 'Pose le plan de coupe dans projet.json', args: 1,
+    options: { plan: T, debut: T, zooms: B, 'suivre-visage': B, remplacer: B },
+    faire: async ([nom], o) => (await import('./montage/index.ts')).assembler(nom!, sansVide({ plan: requis(o, 'plan'), debut: nombre(o, 'debut'), zooms: o.zooms === true, suivreVisage: o['suivre-visage'] === true, remplacer: o.remplacer === true })),
+  },
+  nettoyer: {
+    usage: 'nettoyer <projet> --source medias/rush.mov [--force leger|fort] [--fichier nom]', aide: 'Débruite et met en valeur la voix, sans toucher à l’image', args: 1,
+    options: { source: T, force: T, fichier: T },
+    faire: async ([nom], o) => (await import('./montage/index.ts')).nettoyerSon(nom!, sansVide({ source: requis(o, 'source'), force: texte(o, 'force') as 'leger' | 'fort' | undefined, fichier: texte(o, 'fichier') })),
+  },
+  synchroniser: {
+    usage: 'synchroniser <projet> --video medias/rush.mov --audio medias/micro.wav [--fichier nom]', aide: 'Recale un son enregistré à part sur la vidéo', args: 1,
+    options: { video: T, audio: T, fichier: T },
+    faire: async ([nom], o) => (await import('./montage/index.ts')).synchroniser(nom!, sansVide({ video: requis(o, 'video'), audio: requis(o, 'audio'), fichier: texte(o, 'fichier') })),
   },
   soustitrer: {
     usage: 'soustitrer <projet> [--source medias/a.mp4] [--langue fr|auto]', aide: 'Sous-titres depuis les voix du projet, ou transcription d’un fichier', args: 1,

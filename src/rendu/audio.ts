@@ -5,6 +5,8 @@ import type { Montage } from './montage.ts';
 
 const CIBLE = { I: -14, TP: -1.5 }; // 0,5 dB de marge sous -1 dBTP pour l'encodage AAC
 const HZ = 48000;
+/** Secondes lues de part et d'autre d'un passage, pour que la coupe reste exacte à l'échantillon. */
+const MARGE = 0.5;
 
 interface Source {
   bus: 'voix' | 'fond' | 'effets';
@@ -60,17 +62,23 @@ function graphe(sources: Source[], duree: number): { entrees: string[]; filtre: 
   const s = (v: number) => v.toFixed(4);
   const entrees: string[] = [];
   const chaines = sources.map((x, i) => {
+    // Aller droit au passage : un rush coupé cent fois ne doit pas être décodé cent fois en entier.
+    const avance = x.boucle ? 0 : Math.max(0, x.depart - MARGE);
+    if (avance) entrees.push('-ss', s(avance));
+    if (!x.boucle) entrees.push('-t', s(x.depart - avance + x.duree * x.vitesse + MARGE));
     entrees.push('-i', x.fichier);
-    const f = [`aresample=${HZ}`, 'aformat=sample_fmts=fltp:channel_layouts=stereo', `atrim=start=${s(x.depart)}`, 'asetpts=PTS-STARTPTS'];
+    const f = [`aresample=${HZ}`, 'aformat=sample_fmts=fltp:channel_layouts=stereo', `atrim=start=${s(x.depart - avance)}`, 'asetpts=PTS-STARTPTS'];
     if (x.boucle) f.push(`aloop=loop=-1:size=${Math.max(1, Math.min(2147483647, Math.round((x.dureeSource - x.depart) * HZ)))}`, 'asetpts=N/SR/TB');
     f.push(...tempo(x.vitesse), `atrim=duration=${s(x.duree)}`);
     if (x.fonduEntree) f.push(`afade=t=in:d=${s(Math.min(x.fonduEntree, x.duree))}`);
     if (x.fonduSortie) f.push(`afade=t=out:st=${s(Math.max(0, x.duree - x.fonduSortie))}:d=${s(Math.min(x.fonduSortie, x.duree))}`);
-    f.push(`volume=${x.gain}dB`, `adelay=${Math.round(x.debut * HZ)}S:all=1`, `apad=whole_len=${Math.round(duree * HZ)}`, `atrim=end_sample=${Math.round(duree * HZ)}`);
+    f.push(`volume=${x.gain}dB`, `adelay=${Math.round(x.debut * HZ)}S:all=1`);
     return `[${i}:a:0]${f.join(',')}[s${i}]`;
   });
+  // Chaque bus couvre tout le montage ; les pistes, elles, s'arrêtent à leur fin.
+  const fin = Math.round(duree * HZ);
   const reunir = (etiquettes: string[], sortie: string) =>
-    etiquettes.length > 1 ? `${etiquettes.join('')}amix=inputs=${etiquettes.length}:normalize=0[${sortie}]` : `${etiquettes[0]}anull[${sortie}]`;
+    `${etiquettes.join('')}${etiquettes.length > 1 ? `amix=inputs=${etiquettes.length}:normalize=0,` : ''}apad=whole_len=${fin},atrim=end_sample=${fin}[${sortie}]`;
   const bus = (['voix', 'fond', 'effets'] as const).filter((b) => sources.some((x) => x.bus === b));
   for (const b of bus) chaines.push(reunir(sources.flatMap((x, i) => (x.bus === b ? [`[s${i}]`] : [])), b));
   let finales: string[] = bus.map((b) => `[${b}]`);
