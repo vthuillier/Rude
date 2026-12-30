@@ -1,0 +1,440 @@
+{
+  "langue": "fr",
+  "segments": [
+    {
+      "texte": "Et si une seule phrase",
+      "debut": 0.3,
+      "fin": 2.06,
+      "mots": [
+        {
+          "texte": "Et",
+          "debut": 0.3,
+          "fin": 0.46
+        },
+        {
+          "texte": "si",
+          "debut": 0.46,
+          "fin": 0.78
+        },
+        {
+          "texte": "une",
+          "debut": 0.86,
+          "fin": 1.1
+        },
+        {
+          "texte": "seule",
+          "debut": 1.1,
+          "fin": 1.42
+        },
+        {
+          "texte": "phrase",
+          "debut": 1.42,
+          "fin": 2.06
+        }
+      ]
+    },
+    {
+      "texte": "suffisait pour faire une vidéo ?",
+      "debut": 2.06,
+      "fin": 3.5,
+      "mots": [
+        {
+          "texte": "suffisait",
+          "debut": 2.06,
+          "fin": 2.54
+        },
+        {
+          "texte": "pour",
+          "debut": 2.54,
+          "fin": 2.78
+        },
+        {
+          "texte": "faire",
+          "debut": 2.78,
+          "fin": 2.94
+        },
+        {
+          "texte": "une",
+          "debut": 2.94,
+          "fin": 3.1
+        },
+        {
+          "texte": "vidéo ?",
+          "debut": 3.1,
+          "fin": 3.5
+        }
+      ]
+    },
+    {
+      "texte": "D'abord, une image.",
+      "debut": 3.9,
+      "fin": 5.34,
+      "mots": [
+        {
+          "texte": "D'abord,",
+          "debut": 3.9,
+          "fin": 4.54
+        },
+        {
+          "texte": "une",
+          "debut": 4.62,
+          "fin": 4.78
+        },
+        {
+          "texte": "image.",
+          "debut": 4.78,
+          "fin": 5.34
+        }
+      ]
+    },
+    {
+      "texte": "Un petit renard astronaute,",
+      "debut": 5.74,
+      "fin": 7.26,
+      "mots": [
+        {
+          "texte": "Un",
+          "debut": 5.74,
+          "fin": 5.82
+        },
+        {
+          "texte": "petit",
+          "debut": 5.82,
+          "fin": 5.98
+        },
+        {
+          "texte": "renard",
+          "debut": 5.98,
+          "fin": 6.38
+        },
+        {
+          "texte": "astronaute,",
+          "debut": 6.38,
+          "fin": 7.26
+        }
+      ]
+    },
+    {
+      "texte": "inventé de toutes pièces.",
+      "debut": 7.5,
+      "fin": 8.94,
+      "mots": [
+        {
+          "texte": "inventé",
+          "debut": 7.5,
+          "fin": 7.98
+        },
+        {
+          "texte": "de",
+          "debut": 7.98,
+          "fin": 8.14
+        },
+        {
+          "texte": "toutes",
+          "debut": 8.22,
+          "fin": 8.46
+        },
+        {
+          "texte": "pièces.",
+          "debut": 8.46,
+          "fin": 8.94
+        }
+      ]
+    },
+    {
+      "texte": "Ensuite, il prend du volume :",
+      "debut": 9.3,
+      "fin": 11.54,
+      "mots": [
+        {
+          "texte": "Ensuite,",
+          "debut": 9.3,
+          "fin": 9.94
+        },
+        {
+          "texte": "il",
+          "debut": 10.18,
+          "fin": 10.42
+        },
+        {
+          "texte": "prend",
+          "debut": 10.42,
+          "fin": 10.74
+        },
+        {
+          "texte": "du",
+          "debut": 10.74,
+          "fin": 10.9
+        },
+        {
+          "texte": "volume :",
+          "debut": 10.9,
+          "fin": 11.54
+        }
+      ]
+    },
+    {
+      "texte": "l'image devient un objet",
+      "debut": 11.7,
+      "fin": 13.22,
+      "mots": [
+        {
+          "texte": "l'image",
+          "debut": 11.7,
+          "fin": 12.18
+        },
+        {
+          "texte": "devient",
+          "debut": 12.18,
+          "fin": 12.66
+        },
+        {
+          "texte": "un",
+          "debut": 12.66,
+          "fin": 12.7
+        },
+        {
+          "texte": "objet",
+          "debut": 12.82,
+          "fin": 13.22
+        }
+      ]
+    },
+    {
+      "texte": "en trois dimensions.",
+      "debut": 13.22,
+      "fin": 14.34,
+      "mots": [
+        {
+          "texte": "en",
+          "debut": 13.22,
+          "fin": 13.38
+        },
+        {
+          "texte": "trois",
+          "debut": 13.38,
+          "fin": 13.7
+        },
+        {
+          "texte": "dimensions.",
+          "debut": 13.7,
+          "fin": 14.34
+        }
+      ]
+    },
+    {
+      "texte": "On ajoute une voix,",
+      "debut": 14.8,
+      "fin": 15.84,
+      "mots": [
+        {
+          "texte": "On",
+          "debut": 14.8,
+          "fin": 15.04
+        },
+        {
+          "texte": "ajoute",
+          "debut": 15.04,
+          "fin": 15.36
+        },
+        {
+          "texte": "une",
+          "debut": 15.36,
+          "fin": 15.44
+        },
+        {
+          "texte": "voix,",
+          "debut": 15.44,
+          "fin": 15.84
+        }
+      ]
+    },
+    {
+      "texte": "une musique, une ambiance.",
+      "debut": 16.16,
+      "fin": 17.92,
+      "mots": [
+        {
+          "texte": "une",
+          "debut": 16.16,
+          "fin": 16.4
+        },
+        {
+          "texte": "musique,",
+          "debut": 16.4,
+          "fin": 17.04
+        },
+        {
+          "texte": "une",
+          "debut": 17.2,
+          "fin": 17.36
+        },
+        {
+          "texte": "ambiance.",
+          "debut": 17.36,
+          "fin": 17.92
+        }
+      ]
+    },
+    {
+      "texte": "Les sous-titres suivent chaque mot,",
+      "debut": 18.3,
+      "fin": 20.3,
+      "mots": [
+        {
+          "texte": "Les",
+          "debut": 18.3,
+          "fin": 18.54
+        },
+        {
+          "texte": "sous-titres",
+          "debut": 18.54,
+          "fin": 19.26
+        },
+        {
+          "texte": "suivent",
+          "debut": 19.26,
+          "fin": 19.66
+        },
+        {
+          "texte": "chaque",
+          "debut": 19.66,
+          "fin": 20.14
+        },
+        {
+          "texte": "mot,",
+          "debut": 20.14,
+          "fin": 20.3
+        }
+      ]
+    },
+    {
+      "texte": "et se traduisent.",
+      "debut": 20.86,
+      "fin": 22.3,
+      "mots": [
+        {
+          "texte": "et",
+          "debut": 20.86,
+          "fin": 21.02
+        },
+        {
+          "texte": "se",
+          "debut": 21.02,
+          "fin": 21.26
+        },
+        {
+          "texte": "traduisent.",
+          "debut": 21.26,
+          "fin": 22.3
+        }
+      ]
+    },
+    {
+      "texte": "Tout est fabriqué ici, sur un Mac mini,",
+      "debut": 22.7,
+      "fin": 26.7,
+      "mots": [
+        {
+          "texte": "Tout",
+          "debut": 22.7,
+          "fin": 22.86
+        },
+        {
+          "texte": "est",
+          "debut": 23.02,
+          "fin": 23.1
+        },
+        {
+          "texte": "fabriqué",
+          "debut": 23.1,
+          "fin": 23.9
+        },
+        {
+          "texte": "ici,",
+          "debut": 23.98,
+          "fin": 24.7
+        },
+        {
+          "texte": "sur",
+          "debut": 25.1,
+          "fin": 25.5
+        },
+        {
+          "texte": "un",
+          "debut": 25.5,
+          "fin": 25.58
+        },
+        {
+          "texte": "Mac",
+          "debut": 25.58,
+          "fin": 25.98
+        },
+        {
+          "texte": "mini,",
+          "debut": 25.98,
+          "fin": 26.7
+        }
+      ]
+    },
+    {
+      "texte": "sans rien envoyer en ligne.",
+      "debut": 27.18,
+      "fin": 29.1,
+      "mots": [
+        {
+          "texte": "sans",
+          "debut": 27.18,
+          "fin": 27.5
+        },
+        {
+          "texte": "rien",
+          "debut": 27.5,
+          "fin": 27.82
+        },
+        {
+          "texte": "envoyer",
+          "debut": 27.82,
+          "fin": 28.3
+        },
+        {
+          "texte": "en",
+          "debut": 28.3,
+          "fin": 28.46
+        },
+        {
+          "texte": "ligne.",
+          "debut": 28.46,
+          "fin": 29.1
+        }
+      ]
+    },
+    {
+      "texte": "À toi de demander.",
+      "debut": 29.5,
+      "fin": 30.62,
+      "mots": [
+        {
+          "texte": "À",
+          "debut": 29.5,
+          "fin": 29.66
+        },
+        {
+          "texte": "toi",
+          "debut": 29.66,
+          "fin": 29.9
+        },
+        {
+          "texte": "de",
+          "debut": 29.9,
+          "fin": 29.98
+        },
+        {
+          "texte": "demander.",
+          "debut": 29.98,
+          "fin": 30.62
+        }
+      ]
+    }
+  ]
+}

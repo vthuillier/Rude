@@ -281,3 +281,10 @@ test('une vidéo parlante fait baisser la musique', async () => {
   const [avec, sans] = await Promise.all([ecart('parlante', true), ecart('bruyante', false)]);
   assert.ok(avec > 6 && sans < 2, `baisse : ${avec} dB si elle parle, ${sans} dB sinon`);
 });
+
+test('une police garde ses vraies graisses et une police inconnue est refusée', async () => {
+  const { fonte } = await import('../src/rendu/polices.ts');
+  assert.match(fonte(800, 10, 'Anton'), /^400 /);
+  assert.match(fonte(800, 10, 'Poppins'), /^800 /);
+  assert.throws(() => fonte(400, 10, 'Police Imaginaire'), /Police inconnue/);
+});

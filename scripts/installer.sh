@@ -1,6 +1,6 @@
 #!/bin/sh
 # Réinstalle tout ce qui n'est pas dans git (outils, environnements, modèles, environ 13 Go), dans ce dossier.
-# Sans danger si on le relance : ce qui est déjà là est gardé. Prérequis Homebrew : ffmpeg uv whisper-cpp blender ollama.
+# Sans danger si on le relance : ce qui est déjà là est gardé. Prérequis Homebrew : ffmpeg uv whisper.cpp blender ollama.
 set -eu
 cd "$(dirname "$0")/.."
 RACINE="$(pwd -P)"

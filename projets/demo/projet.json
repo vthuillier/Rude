@@ -1,0 +1,588 @@
+{
+  "version": 1,
+  "nom": "demo",
+  "titre": "Rude, le studio dans une phrase",
+  "langue": "fr",
+  "format": {
+    "largeur": 1080,
+    "hauteur": 1920,
+    "ips": 30
+  },
+  "fond": "#000000",
+  "calques": [
+    {
+      "id": "p1-bureau",
+      "type": "image",
+      "source": "medias/atelier-nuit.png",
+      "debut": 0,
+      "duree": 3.9,
+      "camera": {
+        "de": {
+          "zoom": 1.05,
+          "x": 0.5,
+          "y": 0.5
+        },
+        "a": {
+          "zoom": 1.45,
+          "x": 0.5,
+          "y": 0.58
+        },
+        "courbe": "douce"
+      }
+    },
+    {
+      "id": "p1-demande",
+      "type": "texte",
+      "texte": "« Fais-moi une vidéo. »",
+      "police": "Poppins",
+      "graisse": 600,
+      "taille": 0.062,
+      "couleur": "#0b1420",
+      "fond": {
+        "couleur": "#ffffff",
+        "marge": 0.035,
+        "arrondi": 0.045
+      },
+      "largeurMax": 0.8,
+      "animation": "machine",
+      "cadence": 0.055,
+      "y": 0.24,
+      "debut": 0,
+      "duree": 3.7,
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      }
+    },
+    {
+      "id": "p2-fond",
+      "type": "forme",
+      "forme": "rectangle",
+      "largeur": 1,
+      "hauteur": 1,
+      "degrade": {
+        "angle": 60,
+        "couleurs": [
+          "#ff8a3d",
+          "#d9376e"
+        ]
+      },
+      "debut": 3.6,
+      "duree": 5.8,
+      "entree": {
+        "effet": "glisser-haut",
+        "duree": 0.35
+      }
+    },
+    {
+      "id": "p2-renard",
+      "type": "image",
+      "source": "medias/renard.png",
+      "largeur": 0.84,
+      "hauteur": 0.4725,
+      "arrondi": 0.06,
+      "y": 0.48,
+      "debut": 3.8,
+      "duree": 5.6,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      },
+      "camera": {
+        "de": {
+          "zoom": 1.3,
+          "x": 0.5,
+          "y": 0.35
+        },
+        "a": {
+          "zoom": 1,
+          "x": 0.5,
+          "y": 0.5
+        },
+        "courbe": "sortie"
+      },
+      "cles": {
+        "rotation": [
+          {
+            "t": 0,
+            "v": -3
+          },
+          {
+            "t": 5.6,
+            "v": 2,
+            "courbe": "douce"
+          }
+        ]
+      }
+    },
+    {
+      "id": "p2-titre",
+      "type": "texte",
+      "texte": "UNE IMAGE",
+      "police": "Anton",
+      "taille": 0.12,
+      "couleur": "#ffffff",
+      "ombre": {
+        "couleur": "rgba(0,0,0,0.6)",
+        "flou": 0.02,
+        "dy": 0.006
+      },
+      "largeurMax": 0.86,
+      "interligne": 1.15,
+      "y": 0.17,
+      "debut": 4.62,
+      "duree": 4.579999999999999,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      },
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      }
+    },
+    {
+      "id": "p3-3d",
+      "type": "video",
+      "source": "medias/renard-tourne.mp4",
+      "debut": 9.1,
+      "duree": 5.6,
+      "entree": {
+        "effet": "balayage-droite",
+        "duree": 0.35
+      }
+    },
+    {
+      "id": "p3-titre",
+      "type": "texte",
+      "texte": "EN 3D",
+      "police": "Anton",
+      "taille": 0.12,
+      "couleur": "#ffffff",
+      "ombre": {
+        "couleur": "rgba(0,0,0,0.6)",
+        "flou": 0.02,
+        "dy": 0.006
+      },
+      "largeurMax": 0.86,
+      "interligne": 1.15,
+      "y": 0.17,
+      "debut": 10.9,
+      "duree": 3.5999999999999996,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      },
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      }
+    },
+    {
+      "id": "p4-planete",
+      "type": "image",
+      "source": "medias/renard-planete.png",
+      "debut": 14.5,
+      "duree": 3.8,
+      "entree": {
+        "effet": "zoom",
+        "duree": 0.35
+      },
+      "camera": {
+        "de": {
+          "zoom": 1.02,
+          "x": 0.5,
+          "y": 0.5
+        },
+        "a": {
+          "zoom": 1.18,
+          "x": 0.5,
+          "y": 0.6
+        }
+      }
+    },
+    {
+      "id": "p4-pistes",
+      "type": "code",
+      "module": "onde.mjs",
+      "parametres": {
+        "departs": [
+          0.740000000000002,
+          1.7000000000000028,
+          2.66
+        ]
+      },
+      "debut": 14.7,
+      "duree": 3.5,
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      }
+    },
+    {
+      "id": "p5-fond",
+      "type": "image",
+      "source": "medias/planete.png",
+      "debut": 18.1,
+      "duree": 4.6,
+      "flou": 0.012,
+      "entree": {
+        "effet": "glisser-gauche",
+        "duree": 0.35
+      },
+      "camera": {
+        "de": {
+          "zoom": 1.1,
+          "x": 0.4,
+          "y": 0.4
+        },
+        "a": {
+          "zoom": 1.25,
+          "x": 0.6,
+          "y": 0.4
+        }
+      }
+    },
+    {
+      "id": "p5-0",
+      "type": "texte",
+      "texte": "Bonjour",
+      "police": "Poppins",
+      "taille": 0.085,
+      "couleur": "#0b1420",
+      "largeurMax": 0.86,
+      "interligne": 1.15,
+      "y": 0.2,
+      "debut": 18.3,
+      "duree": 4.199999999999999,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      },
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      },
+      "graisse": 800,
+      "fond": {
+        "couleur": "#ff8a3d",
+        "marge": 0.03,
+        "arrondi": 0.035
+      },
+      "x": 0.38,
+      "rotation": -4
+    },
+    {
+      "id": "p5-1",
+      "type": "texte",
+      "texte": "Hello",
+      "police": "Poppins",
+      "taille": 0.085,
+      "couleur": "#0b1420",
+      "largeurMax": 0.86,
+      "interligne": 1.15,
+      "y": 0.305,
+      "debut": 19.26,
+      "duree": 3.2399999999999984,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      },
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      },
+      "graisse": 800,
+      "fond": {
+        "couleur": "#38d6c4",
+        "marge": 0.03,
+        "arrondi": 0.035
+      },
+      "x": 0.62,
+      "rotation": 3
+    },
+    {
+      "id": "p5-2",
+      "type": "texte",
+      "texte": "Hola",
+      "police": "Poppins",
+      "taille": 0.085,
+      "couleur": "#0b1420",
+      "largeurMax": 0.86,
+      "interligne": 1.15,
+      "y": 0.41000000000000003,
+      "debut": 19.66,
+      "duree": 2.84,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      },
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      },
+      "graisse": 800,
+      "fond": {
+        "couleur": "#ffd166",
+        "marge": 0.03,
+        "arrondi": 0.035
+      },
+      "x": 0.38,
+      "rotation": -2
+    },
+    {
+      "id": "p5-3",
+      "type": "texte",
+      "texte": "Guten Tag",
+      "police": "Poppins",
+      "taille": 0.085,
+      "couleur": "#0b1420",
+      "largeurMax": 0.86,
+      "interligne": 1.15,
+      "y": 0.515,
+      "debut": 21.02,
+      "duree": 1.4800000000000004,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      },
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      },
+      "graisse": 800,
+      "fond": {
+        "couleur": "#c792ff",
+        "marge": 0.03,
+        "arrondi": 0.035
+      },
+      "x": 0.62,
+      "rotation": 4
+    },
+    {
+      "id": "p6-bureau",
+      "type": "image",
+      "source": "medias/atelier-nuit.png",
+      "debut": 22.4,
+      "duree": 7.1,
+      "entree": {
+        "effet": "fondu",
+        "duree": 0.4
+      },
+      "camera": {
+        "de": {
+          "zoom": 1.7,
+          "x": 0.5,
+          "y": 0.58
+        },
+        "a": {
+          "zoom": 1.15,
+          "x": 0.5,
+          "y": 0.52
+        },
+        "courbe": "douce"
+      }
+    },
+    {
+      "id": "p6-liste",
+      "type": "code",
+      "module": "liste.mjs",
+      "parametres": {
+        "etapes": [
+          "Images",
+          "Modèles 3D",
+          "Voix et musique",
+          "Sous-titres",
+          "Montage"
+        ],
+        "pas": 0.7
+      },
+      "debut": 22.9,
+      "duree": 6.3,
+      "sortie": {
+        "effet": "fondu",
+        "duree": 0.2
+      }
+    },
+    {
+      "id": "p7-fond",
+      "type": "forme",
+      "forme": "rectangle",
+      "largeur": 1,
+      "hauteur": 1,
+      "degrade": {
+        "angle": 60,
+        "couleurs": [
+          "#0f3d4a",
+          "#0b1420"
+        ]
+      },
+      "debut": 29.2,
+      "duree": 2.8,
+      "entree": {
+        "effet": "glisser-haut",
+        "duree": 0.35
+      }
+    },
+    {
+      "id": "p7-halo",
+      "type": "forme",
+      "forme": "ellipse",
+      "largeur": 0.95,
+      "hauteur": 0.535,
+      "couleur": "#ff8a3d",
+      "y": 0.52,
+      "opacite": 0.9,
+      "debut": 29.35,
+      "duree": 2.65,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      }
+    },
+    {
+      "id": "p7-renard",
+      "type": "image",
+      "source": "medias/renard-detoure.png",
+      "cadrage": "contenir",
+      "largeur": 1.05,
+      "hauteur": 0.6,
+      "y": 0.52,
+      "debut": 29.45,
+      "duree": 2.55,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.55
+      }
+    },
+    {
+      "id": "p7-titre",
+      "type": "texte",
+      "texte": "RUDE",
+      "police": "Anton",
+      "taille": 0.2,
+      "couleur": "#ffffff",
+      "ombre": {
+        "couleur": "rgba(0,0,0,0.6)",
+        "flou": 0.02,
+        "dy": 0.006
+      },
+      "largeurMax": 0.86,
+      "interligne": 1.15,
+      "y": 0.17,
+      "debut": 29.5,
+      "duree": 2.5,
+      "entree": {
+        "effet": "rebond",
+        "duree": 0.45
+      }
+    }
+  ],
+  "sons": [
+    {
+      "id": "v1",
+      "role": "voix",
+      "source": "medias/v1.wav",
+      "debut": 0.3
+    },
+    {
+      "id": "v2",
+      "role": "voix",
+      "source": "medias/v2.wav",
+      "debut": 3.9
+    },
+    {
+      "id": "v3",
+      "role": "voix",
+      "source": "medias/v3.wav",
+      "debut": 9.3
+    },
+    {
+      "id": "v4",
+      "role": "voix",
+      "source": "medias/v4.wav",
+      "debut": 14.8
+    },
+    {
+      "id": "v5",
+      "role": "voix",
+      "source": "medias/v5.wav",
+      "debut": 18.3
+    },
+    {
+      "id": "v6",
+      "role": "voix",
+      "source": "medias/v6.wav",
+      "debut": 22.7
+    },
+    {
+      "id": "v7",
+      "role": "voix",
+      "source": "medias/v7.wav",
+      "debut": 29.5
+    },
+    {
+      "id": "musique",
+      "role": "musique",
+      "source": "medias/musique.wav",
+      "debut": 0,
+      "gain": -7,
+      "fonduEntree": 0.2,
+      "fonduSortie": 1.2
+    },
+    {
+      "id": "ambiance",
+      "role": "ambiance",
+      "source": "medias/vent.wav",
+      "debut": 14.5,
+      "duree": 3.8,
+      "gain": -8,
+      "fonduEntree": 0.4,
+      "fonduSortie": 0.6
+    },
+    {
+      "id": "souffle0",
+      "role": "effet",
+      "source": "medias/souffle.wav",
+      "debut": 3.4,
+      "gain": -14
+    },
+    {
+      "id": "souffle1",
+      "role": "effet",
+      "source": "medias/souffle.wav",
+      "debut": 8.9,
+      "gain": -14
+    },
+    {
+      "id": "souffle2",
+      "role": "effet",
+      "source": "medias/souffle.wav",
+      "debut": 14.2,
+      "gain": -14
+    },
+    {
+      "id": "souffle3",
+      "role": "effet",
+      "source": "medias/souffle.wav",
+      "debut": 17.9,
+      "gain": -14
+    },
+    {
+      "id": "souffle4",
+      "role": "effet",
+      "source": "medias/souffle.wav",
+      "debut": 29,
+      "gain": -14
+    }
+  ],
+  "duree": 32,
+  "sousTitres": {
+    "fichier": "soustitres/fr.json",
+    "style": {
+      "modele": "karaoke",
+      "couleurActive": "#ffb020",
+      "y": 0.755
+    }
+  }
+}
