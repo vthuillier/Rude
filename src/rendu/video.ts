@@ -14,7 +14,13 @@ export interface SourceVideo {
   audio: boolean;
 }
 
-export interface Reglage { depart: number; vitesse: number; ips: number; largeur: number; hauteur: number; recadrer: boolean }
+export interface Reglage {
+  depart: number; vitesse: number; ips: number; largeur: number; hauteur: number; recadrer: boolean;
+  /** La source entière est mise à `entiere`, et seule la zone `largeur × hauteur` placée en x, y est livrée. */
+  zone?: { x: number; y: number; entiere: { largeur: number; hauteur: number } };
+  /** Table de couleurs .cube à appliquer. */
+  lut?: string | undefined;
+}
 
 /** Image numéro k = instant `depart + k × vitesse / ips` de la source. */
 export class Decodeur {
@@ -39,11 +45,17 @@ export class Decodeur {
     const decodeur = source.codec === 'vp9' ? ['-c:v', 'libvpx-vp9'] : source.codec === 'vp8' ? ['-c:v', 'libvpx'] : [];
     // Une source HD sans étiquette est presque toujours en bt709, pas en bt601.
     const matrice = source.matrice === 'unknown' && source.hauteur >= 720 ? ':in_color_matrix=bt709' : '';
-    const echelle = `scale=${r.largeur}:${r.hauteur}:flags=bicubic${matrice}`;
+    const scale = (l: number, h: number) => `scale=${l}:${h}:flags=bicubic${matrice}`;
+    const echelle = scale(r.largeur, r.hauteur);
+    const cadrage = r.zone ? [scale(r.zone.entiere.largeur, r.zone.entiere.hauteur), 'format=rgba', `crop=${r.largeur}:${r.hauteur}:${r.zone.x}:${r.zone.y}`]
+      : r.recadrer ? [`${echelle}:force_original_aspect_ratio=increase,format=rgba,crop=${r.largeur}:${r.hauteur}`]
+      : [`${echelle},format=rgba`];
     const filtres = [
       `setpts=PTS/${r.vitesse}`,
       `fps=${r.ips}:start_time=0`,
-      r.recadrer ? `${echelle}:force_original_aspect_ratio=increase,format=rgba,crop=${r.largeur}:${r.hauteur}` : `${echelle},format=rgba`,
+      ...cadrage,
+      // Après la mise à taille et la découpe : moins de pixels à corriger.
+      ...(r.lut ? [`lut3d=file='${r.lut}':interp=tetrahedral`] : []),
     ];
     this.#processus = spawn('ffmpeg', [
       '-hide_banner', '-nostdin', '-loglevel', 'error',

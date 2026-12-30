@@ -1,8 +1,13 @@
 // Un « acteur » par calque : il prépare ses ressources quand le calque devient visible et les rend ensuite.
 import { createCanvas, ImageData, loadImage, type Canvas, type Image, type SKRSContext2D } from '@napi-rs/canvas';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import type { CalqueCode, CalqueForme, CalqueImage, CalqueTexte, CalqueVideo, InfosDessin } from '../noyau/types.ts';
 import { borner, courber, echelleMax, melanger } from './animation.ts';
+import { etendue, fenetreA, fenetreDeBase, type Fenetre } from './cadre.ts';
+import { appliquerLut, texteCube, vignetter, type Lut } from './etalonnage.ts';
 import { couper, largeurDe, lettresDe, lutin, poser, type Lutin, type Style } from './texte.ts';
 import { Decodeur, type SourceVideo } from './video.ts';
 
@@ -36,9 +41,31 @@ function boiteMedia(c: CalqueImage | CalqueVideo, cadre: Cadre, iw: number, ih: 
   return { l, h };
 }
 
-export function acteurImage(c: CalqueImage, fichier: string, cadre: Cadre): Acteur {
+/**
+ * Pose le média dans sa boîte. Avec une vignette, il passe par une toile à part :
+ * le fond vu à travers un média transparent ne doit pas s'assombrir.
+ */
+function vignettage(c: CalqueImage | CalqueVideo, l: number, h: number) {
+  const force = c.etalonnage?.vignette ?? 0;
+  const q = force ? echelleMax(c) : 1;
+  let toile: Canvas | null = null;
+  return (ctx: SKRSContext2D, tracer: (x: SKRSContext2D) => void) => {
+    if (!force) return tracer(ctx);
+    toile ??= createCanvas(Math.max(1, Math.ceil(l * q)), Math.max(1, Math.ceil(h * q)));
+    const x = toile.getContext('2d');
+    x.reset();
+    x.translate(toile.width / 2, toile.height / 2);
+    x.scale(toile.width / l, toile.height / h);
+    tracer(x);
+    vignetter(x, l, h, force);
+    ctx.drawImage(toile, -l / 2, -h / 2, l, h);
+  };
+}
+
+export function acteurImage(c: CalqueImage, fichier: string, cadre: Cadre, lut?: Lut): Acteur {
   let image: Image | Canvas | null = null;
   let boite = { l: 0, h: 0, marge: 0 };
+  let poserMedia: ReturnType<typeof vignettage>;
   return {
     groupe: false,
     async preparer() {
@@ -55,6 +82,16 @@ export function acteurImage(c: CalqueImage, fichier: string, cadre: Cadre): Acte
         x.drawImage(brute, 0, 0, reduite.width, reduite.height);
         image = reduite;
       } else image = brute;
+      if (lut) {
+        const corrigee = createCanvas(image.width, image.height);
+        const x = corrigee.getContext('2d');
+        x.drawImage(image, 0, 0);
+        const donnees = x.getImageData(0, 0, corrigee.width, corrigee.height);
+        appliquerLut(lut, donnees.data);
+        x.putImageData(donnees, 0, 0);
+        image = corrigee;
+      }
+      poserMedia = vignettage(c, boite.l, boite.h);
       return boite;
     },
     dessiner(ctx, t) {
@@ -71,23 +108,54 @@ export function acteurImage(c: CalqueImage, fichier: string, cadre: Cadre): Acte
         cy = borner(melanger(de.y, a.y, p) * ih, sh / 2, ih - sh / 2);
       }
       if (c.arrondi) { arrondir(ctx, l, h, c.arrondi * cadre.petit); ctx.clip(); }
-      ctx.imageSmoothingQuality = 'medium';
-      ctx.drawImage(image!, cx - sw / 2, cy - sh / 2, sw, sh, -l / 2, -h / 2, l, h);
+      poserMedia(ctx, (x) => {
+        x.imageSmoothingQuality = 'medium';
+        x.drawImage(image!, cx - sw / 2, cy - sh / 2, sw, sh, -l / 2, -h / 2, l, h);
+      });
     },
     liberer() { image = null; },
   };
 }
 
-export function acteurVideo(c: CalqueVideo, source: SourceVideo, cadre: Cadre): Acteur {
+/** Ce que ffmpeg doit livrer : la boîte à sa taille, ou, avec un cadre mobile, la seule zone parcourue. */
+function decodage(c: CalqueVideo, source: SourceVideo, cadre: Cadre, boite: { l: number; h: number }) {
+  if (!c.cadre) {
+    // Jamais plus grand que la source : l'agrandissement éventuel est laissé à Skia.
+    const q = Math.min(echelleMax(c), 1 / Math.max(boite.l / source.largeur, boite.h / source.hauteur));
+    return {
+      reglage: { largeur: Math.max(2, Math.round(boite.l * q)), hauteur: Math.max(2, Math.round(boite.h * q)), recadrer: c.cadrage !== 'contenir' },
+      vue: null,
+    };
+  }
+  const base = fenetreDeBase(boite, source);
+  const { zone, plusSerree } = etendue(c.cadre, c.duree, cadre.ips, base);
+  // Assez fin pour que la fenêtre la plus serrée reste nette, sans dépasser la source.
+  const q = Math.min(1, (boite.l * echelleMax(c)) / (plusSerree * source.largeur));
+  const entiere = { largeur: Math.max(2, Math.round(source.largeur * q)), hauteur: Math.max(2, Math.round(source.hauteur * q)) };
+  // Deux pixels de marge pour le filtrage aux bords de la fenêtre.
+  const x = Math.max(0, Math.floor(zone.x * entiere.largeur) - 2), y = Math.max(0, Math.floor(zone.y * entiere.hauteur) - 2);
+  const largeur = Math.min(entiere.largeur, Math.ceil((zone.x + zone.l) * entiere.largeur) + 2) - x;
+  const hauteur = Math.min(entiere.hauteur, Math.ceil((zone.y + zone.h) * entiere.hauteur) + 2) - y;
+  return {
+    reglage: { largeur, hauteur, recadrer: false, zone: { x, y, entiere } },
+    /** La fenêtre de l'instant t, en pixels (fractionnaires) de l'image décodée. */
+    vue(t: number): Fenetre {
+      const f = fenetreA(c.cadre!, t, base);
+      return { x: f.x * entiere.largeur - x, y: f.y * entiere.hauteur - y, l: f.l * entiere.largeur, h: f.h * entiere.hauteur };
+    },
+  };
+}
+
+export function acteurVideo(c: CalqueVideo, source: SourceVideo, cadre: Cadre, lut?: Lut): Acteur {
   const vitesse = c.vitesse ?? 1;
   const depart = c.depart ?? 0;
   const boite = { ...boiteMedia(c, cadre, source.largeur, source.hauteur), marge: 0 };
-  // Jamais plus grand que la source : l'agrandissement éventuel est laissé à Skia.
-  const q = Math.min(echelleMax(c), 1 / Math.max(boite.l / source.largeur, boite.h / source.hauteur));
-  const largeur = Math.max(2, Math.round(boite.l * q));
-  const hauteur = Math.max(2, Math.round(boite.h * q));
+  const { reglage, vue } = decodage(c, source, cadre, boite);
+  const { largeur, hauteur } = reglage;
+  const poserMedia = vignettage(c, boite.l, boite.h);
   let decodeur: Decodeur | null = null;
   let toile: Canvas | null = null;
+  let table: { dossier: string; fichier: string } | null = null;
   let affichee = -1;
   return {
     groupe: false,
@@ -103,7 +171,12 @@ export function acteurVideo(c: CalqueVideo, source: SourceVideo, cadre: Cadre): 
       if (!decodeur || rang(decodeur.depart) < decodeur.index) {
         decodeur?.fermer();
         const debut = Math.max(0, Math.min(instant, source.duree - 1));
-        decodeur = new Decodeur(source, { depart: debut, vitesse, ips: cadre.ips, largeur, hauteur, recadrer: c.cadrage !== 'contenir' });
+        if (lut && !table) {
+          const dossier = mkdtempSync(join(tmpdir(), 'rude-lut-'));
+          table = { dossier, fichier: join(dossier, 'table.cube') };
+          writeFileSync(table.fichier, texteCube(lut));
+        }
+        decodeur = new Decodeur(source, { ...reglage, depart: debut, vitesse, ips: cadre.ips, lut: table?.fichier });
         affichee = -1;
       }
       const { pixels, index } = await decodeur.lire(Math.max(0, rang(decodeur.depart)));
@@ -114,12 +187,26 @@ export function acteurVideo(c: CalqueVideo, source: SourceVideo, cadre: Cadre): 
       }
       return boite;
     },
-    dessiner(ctx) {
+    dessiner(ctx, t) {
       const { l, h } = boite;
       if (c.arrondi) { arrondir(ctx, l, h, c.arrondi * cadre.petit); ctx.clip(); }
-      ctx.drawImage(toile!, -l / 2, -h / 2, l, h);
+      poserMedia(ctx, (x) => {
+        if (!vue) return x.drawImage(toile!, -l / 2, -h / 2, l, h);
+        // Rectangle source fractionnaire : le mouvement avance de moins d'un pixel à la fois, sans trembler.
+        const f = vue(t);
+        // Bilinéaire, comme les autres vidéos (le bicubique coûte sept fois plus) ; au-delà d'une réduction
+        // de moitié, les mipmaps évitent le crénelage.
+        x.imageSmoothingQuality = f.l > 2 * l * echelleMax(c) ? 'medium' : 'low';
+        x.drawImage(toile!, f.x, f.y, f.l, f.h, -l / 2, -h / 2, l, h);
+      });
     },
-    liberer() { decodeur?.fermer(); decodeur = null; toile = null; },
+    liberer() {
+      decodeur?.fermer();
+      decodeur = null;
+      toile = null;
+      if (table) rmSync(table.dossier, { recursive: true, force: true });
+      table = null;
+    },
   };
 }
 

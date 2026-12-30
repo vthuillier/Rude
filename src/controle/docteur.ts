@@ -137,6 +137,12 @@ export async function docteur(): Promise<{ ok: boolean; points: Point[] }> {
       try { accessSync(f, constants.X_OK); return bon('outils/detourer'); }
       catch { return mauvais('binaire absent', `swiftc -O ${join(RACINE, 'natif/detourer.swift')} -o ${f}`); }
     }],
+    // Compilés au premier usage s'ils manquent : signalés à part pour le savoir avant.
+    ...([['Visages', 'visages'], ['Détourage vidéo', 'personne']] as const).map(([nom, outil]): [string, () => Resultat] => [nom, () => {
+      const f = join(RACINE, 'outils', outil);
+      try { accessSync(f, constants.X_OK); return bon(`outils/${outil}`); }
+      catch { return mauvais('binaire absent', `swiftc -O ${join(RACINE, 'natif', `${outil}.swift`)} -o ${f}`); }
+    }]),
     ['Polices', () => {
       const d = join(RACINE, 'polices');
       const n = existsSync(d) ? fichiersDe(d).filter((f) => /\.(ttf|otf)$/i.test(f)).length : 0;

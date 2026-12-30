@@ -8,6 +8,7 @@ import { lancer } from '../noyau/processus.ts';
 import { cheminMedia, dureeProjet, lireProjet, lireSousTitres } from '../noyau/projet.ts';
 import type { Calque, CalqueVideo, PisteSon, Projet, SousTitres } from '../noyau/types.ts';
 import type { Dessin } from './calques.ts';
+import { creerLut, type Lut } from './etalonnage.ts';
 import { chargerPolices } from './polices.ts';
 import type { SourceVideo } from './video.ts';
 
@@ -28,6 +29,8 @@ export interface Montage {
   dessins: Map<Calque, Dessin>;
   sons: Map<PisteSon, SourceSon>;
   sousTitres: SousTitres | null;
+  /** Tables de couleurs des calques étalonnés. */
+  luts: Map<Calque, Lut>;
 }
 
 async function sonderSource(fichier: string): Promise<SourceVideo & { video: boolean }> {
@@ -76,7 +79,7 @@ export async function charger(nom: string, options: { format?: string | undefine
     plein: { largeur: format.largeur, hauteur: format.hauteur },
     largeur: reduire(format.largeur), hauteur: reduire(format.hauteur),
     images: Math.max(1, Math.round(duree * format.ips)),
-    fichiers: new Map(), videos: new Map(), dessins: new Map(), sons: new Map(), sousTitres: null,
+    fichiers: new Map(), videos: new Map(), dessins: new Map(), sons: new Map(), sousTitres: null, luts: new Map(),
   };
 
   const erreurs: string[] = [];
@@ -96,6 +99,15 @@ export async function charger(nom: string, options: { format?: string | undefine
     const chemin = trouver(qui, c.type === 'code' ? c.module : c.source);
     if (!chemin) continue;
     montage.fichiers.set(c, chemin);
+    if (c.type !== 'code' && c.etalonnage) {
+      const e = c.etalonnage;
+      const cube = e.lut ? trouver(qui, e.lut) : null;
+      if (e.lut && !cube) continue;
+      await essayer(qui, cube ?? chemin, async () => {
+        const lut = creerLut(e, cube);
+        if (lut) montage.luts.set(c, lut);
+      });
+    }
     await essayer(qui, chemin, async () => {
       if (c.type === 'image') await loadImage(chemin);
       else if (c.type === 'video') {

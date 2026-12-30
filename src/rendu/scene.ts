@@ -31,8 +31,8 @@ export class Scene {
     if (a) return a;
     const m = this.#montage;
     switch (c.type) {
-      case 'image': a = acteurImage(c, m.fichiers.get(c)!, this.cadre); break;
-      case 'video': a = acteurVideo(c, m.videos.get(c)!, this.cadre); break;
+      case 'image': a = acteurImage(c, m.fichiers.get(c)!, this.cadre, m.luts.get(c)); break;
+      case 'video': a = acteurVideo(c, m.videos.get(c)!, this.cadre, m.luts.get(c)); break;
       case 'texte': a = acteurTexte(c, this.cadre); break;
       case 'forme': a = acteurForme(c, this.cadre); break;
       case 'code': a = acteurCode(c, m.dessins.get(c)!, this.cadre); break;
