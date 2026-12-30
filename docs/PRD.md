@@ -8,6 +8,16 @@ Claude Code sait écrire, planifier et programmer, mais il ne sait pas produire 
 
 ## Objectif
 
+Claude est d'abord un **monteur** : il part de ce que Valentin lui donne, et complète ce qui manque.
+
+| Valentin fournit | Claude fait |
+|---|---|
+| Une vidéo de lui (image et son) | transcrit, retire silences, hésitations et prises ratées, recadre sur le visage, nettoie le son, étalonne, sous-titre, ajoute titres, illustrations et musique |
+| Une vidéo et un son enregistré à part | synchronise les deux, puis pareil |
+| Un son seul | coupe et nettoie la voix, puis crée toutes les images |
+| Des images seules | écrit, crée la voix et la musique, anime les images |
+| Une idée | crée tout |
+
 Depuis une demande en français (« fais-moi un short de 30 s sur… »), Claude produit une vidéo prête à publier, entièrement sur ce Mac, et contrôle lui-même le résultat avant de le livrer.
 
 ## Utilisateur
@@ -29,6 +39,11 @@ Valentin, développeur full-stack et opérateur système. Il parle à Claude Cod
 | F9 | Montage : calques, animations, transitions, mixage automatique | oui |
 | F10 | Capture d'écran avec OBS | oui, après une autorisation macOS manuelle |
 | F11 | Contrôle qualité automatique du fichier rendu | oui |
+| F14 | Import de rushes : téléphone, HDR, vidéo tournée, cadence variable | oui |
+| F15 | Analyse : paroles, silences, hésitations, plans, visages, son, couleurs | oui |
+| F16 | Dérushage par le texte et assemblage, zooms, suivi du visage | oui |
+| F17 | Nettoyage de la voix, synchronisation d'un son séparé | oui |
+| F18 | Étalonnage, détourage vidéo d'une personne | oui |
 | F12 | Doublage dans une autre langue avec recalage du montage | plus tard |
 | F13 | Publication sur les plateformes | plus tard, jamais sans accord explicite |
 
@@ -46,7 +61,8 @@ Valentin, développeur full-stack et opérateur système. Il parle à Claude Cod
 2. Une commande par brique produit un vrai fichier exploitable.
 3. Une vidéo de démonstration utilise toutes les briques, sauf OBS si l'autorisation manque.
 4. Le rendu final passe le contrôle : durée, taille, images par seconde, volume, absence de noir ou de silence imprévu.
-5. Les tests utilisent un stockage temporaire, jamais les vrais projets.
+5. Un rush face caméra devient un montage propre : aucun mot coupé, son et image synchrones.
+6. Les tests utilisent un stockage temporaire, jamais les vrais projets.
 
 ## Questions tranchées sans intervention
 

@@ -39,6 +39,22 @@ export interface CalqueBase {
   fusion?: string;
 }
 
+/** Point visé dans la source à un instant du calque : zooms dans une vidéo, suivi d'un visage. */
+export interface CleCadre { t: number; zoom: number; x: number; y: number; courbe?: Courbe }
+
+/** Réglage des couleurs. 0 ou absent = inchangé ; toutes les valeurs vont de -1 à 1. */
+export interface Etalonnage {
+  exposition?: number;
+  contraste?: number;
+  saturation?: number;
+  /** Négatif = plus froid, positif = plus chaud. */
+  temperature?: number;
+  /** De 0 à 1 : assombrit les bords. */
+  vignette?: number;
+  /** Table de couleurs .cube, relative au projet. */
+  lut?: string;
+}
+
 /** Boîte dans laquelle le média est placé. Par défaut : tout le cadre. */
 export interface Boite {
   largeur?: number;
@@ -46,6 +62,7 @@ export interface Boite {
   cadrage?: 'couvrir' | 'contenir';
   /** Coins arrondis, en fraction du petit côté du cadre. */
   arrondi?: number;
+  etalonnage?: Etalonnage;
 }
 
 export interface CalqueImage extends CalqueBase, Boite {
@@ -67,6 +84,8 @@ export interface CalqueVideo extends CalqueBase, Boite {
   gain?: number;
   /** Quelqu'un parle dans la vidéo : la musique baisse sous sa voix. */
   parle?: boolean;
+  /** Cadre mobile dans la source : zoom >= 1, x et y = point visé (0 à 1). `t` depuis le début du calque. */
+  cadre?: CleCadre[];
 }
 
 export interface CalqueTexte extends CalqueBase {
@@ -186,4 +205,29 @@ export interface Fiche {
   /** Voix : texte dit et langue. */
   texte?: string;
   langue?: string;
+}
+
+/** Résultat de `rude analyser` : analyses/<média>.json. Tous les temps sont ceux de la source. */
+export interface Analyse {
+  source: string;
+  duree: number;
+  langue?: string;
+  /** Ce qui est dit, mot à mot. Vide s'il n'y a pas de voix. */
+  segments: Segment[];
+  silences: { debut: number; fin: number }[];
+  /** Euh, faux départs, phrases redites : candidats à la coupe, jamais coupés sans décision. */
+  hesitations: { debut: number; fin: number; texte: string; genre: 'tic' | 'faux-depart' | 'reprise' }[];
+  /** Changements de plan dans l'image. */
+  plans: number[];
+  /** Visage principal, environ 5 mesures par seconde : centre et taille en fractions du cadre. */
+  visages: { t: number; x: number; y: number; largeur: number; hauteur: number }[];
+  son?: { volume: number; crete: number; bruit: number };
+  image?: { luminosite: number; contraste: number; saturation: number; etalonnageConseille: Etalonnage };
+  conseils: string[];
+}
+
+/** Plan de montage d'un rush : montages/<média>.json. Claude relit et corrige `garder`, l'ordre et les bornes. */
+export interface PlanDeCoupe {
+  source: string;
+  passages: { debut: number; fin: number; texte: string; garder: boolean; raison?: string }[];
 }

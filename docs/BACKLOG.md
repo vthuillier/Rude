@@ -25,6 +25,17 @@
 - [x] Pipeline `rude pipeline` : tests, briques réelles, vidéo complète
 - [x] Vidéo de démonstration de bout en bout
 
+## Lot 3 : retours de Valentin du 30/12/2026
+- [ ] V1 Voix française native, sans accent anglais
+- [ ] V2 Modèle 3D nettement plus fin
+- [ ] V3 Démo : une seconde voix doit s'entendre quand on l'annonce
+- [ ] M1 Importer vidéo, son et images de Valentin
+- [ ] M2 Analyser : paroles, silences, hésitations, plans, visages, son, couleurs
+- [ ] M3 Dérusher et assembler
+- [ ] M4 Nettoyer la voix, synchroniser un son séparé
+- [ ] M5 Cadre mobile, étalonnage, détourage vidéo
+- [ ] M6 Essai de chaque point de départ : vidéo, son seul, image seule, idée
+
 ## Plus tard
 - [ ] Doublage avec recalage du montage
 - [ ] Modèle 3D de meilleure qualité quand un modèle libre tiendra dans 16 Go

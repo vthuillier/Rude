@@ -38,5 +38,18 @@ docteur(): Promise<{ ok, points: { nom, ok, detail, aide? }[] }>
 // src/controle/controle.ts
 controler(fichier, attendu?): Promise<{ ok, mesures, problemes: string[] }>
 
+// src/montage/ : partir de ce que Valentin fournit
+importer(nom, fichiers: string[]): Promise<(Media & { genre: 'video' | 'son' | 'image', original: string })[]>
+analyser(nom, { source, langue?, contexte? }): Promise<{ analyse: string, texte: string, resume }>   // contexte : noms propres à reconnaître
+derusher(nom, { source, rythme?: 'naturel' | 'serre' }): Promise<{ plan: string, garde, retire, passages }>
+assembler(nom, { plan, debut?, zooms?: boolean, suivreVisage?: boolean, remplacer?: boolean }): Promise<{ calques, sons, duree }>
+nettoyerSon(nom, { source, force?: 'leger' | 'fort', fichier? }): Promise<Media>
+synchroniser(nom, { video, audio, fichier? }): Promise<Media & { decalage, confiance }>
+// src/montage/visages.ts
+visages(chemin): Promise<Analyse['visages']>            // natif/visages.swift
+cadreVisage(visages, { depart, duree, source: {largeur,hauteur}, cadre: {largeur,hauteur}, zoom? }): CleCadre[]
+// src/generation/detourage-video.ts
+detourerVideo(nom, { source, depart?, duree?, fichier? }): Promise<Media>   // natif/personne.swift, .mov avec transparence
+
 type Media = { source: string /* relatif au projet */, chemin: string, duree?, largeur?, hauteur? }
 ```

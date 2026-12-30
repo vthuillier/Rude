@@ -8,3 +8,6 @@ __pycache__/
 projets/*/medias/
 projets/*/rendus/
 *.log
+projets/*/originaux/
+projets/*/analyses/
+projets/*/montages/

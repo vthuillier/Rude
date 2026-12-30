@@ -45,11 +45,13 @@ const base = {
   cles: objet({ x: cles, y: cles, echelle: cles, rotation: cles, opacite: cles, flou: cles }),
   entree: passage, sortie: passage, fusion: texte,
 };
-const boite = { largeur: nombre(0.001), hauteur: nombre(0.001), cadrage: parmi('couvrir', 'contenir'), arrondi: nombre(0) };
+const reglage = nombre(-1, 1);
+const etalonnage = objet({ exposition: reglage, contraste: reglage, saturation: reglage, temperature: reglage, vignette: nombre(0, 1), lut: texte });
+const boite = { etalonnage, largeur: nombre(0.001), hauteur: nombre(0.001), cadrage: parmi('couvrir', 'contenir'), arrondi: nombre(0) };
 
 const CALQUES: Record<string, Test> = {
   image: objet({ ...base, ...boite, 'source!': texte, camera: objet({ 'de!': vue, 'a!': vue, courbe }) }),
-  video: objet({ ...base, ...boite, 'source!': texte, depart: nombre(0), vitesse: nombre(0.05, 20), fin: parmi('figer', 'boucler', 'masquer'), gain: nombre(-60, 20), parle: booleen }),
+  video: objet({ ...base, ...boite, 'source!': texte, depart: nombre(0), vitesse: nombre(0.05, 20), fin: parmi('figer', 'boucler', 'masquer'), gain: nombre(-60, 20), parle: booleen, cadre: liste(objet({ 't!': nombre(0), 'zoom!': nombre(1), 'x!': nombre(0, 1), 'y!': nombre(0, 1), courbe }), 1) }),
   texte: objet({
     ...base, 'texte!': texte, police: texte, graisse: nombre(100, 1000), taille: nombre(0.005, 2), couleur: texte, contour,
     ombre: objet({ 'couleur!': texte, 'flou!': fraction, dx: nombre(-0.5, 0.5), dy: nombre(-0.5, 0.5) }),
