@@ -94,7 +94,7 @@ test('extrait, brouillon et format', async () => {
   assert.ok(Math.abs((await sonder(e.fichier)).duree - 1) < 0.05);
   const c = await rendre('couleurs', { format: 'carre', a: 0.2 });
   assert.deepEqual([c.largeur, c.hauteur], [1080, 1080]);
-  assert.match(c.fichier, /couleurs-carre\.mp4$/);
+  assert.match(c.fichier, /couleurs-carre-extrait\.mp4$/);
   await assert.rejects(rendre('couleurs', { de: 3 }), /Extrait vide/);
   await assert.rejects(rendre('couleurs', { format: 'cinema' }), /Format inconnu/);
 });
