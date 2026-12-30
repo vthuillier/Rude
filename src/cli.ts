@@ -1,0 +1,229 @@
+// Commande `rude`. Résultat en JSON sur stdout, progression sur stderr, code 1 en cas d'échec.
+import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { ErreurRude, messageDe } from './noyau/erreurs.ts';
+import * as projets from './noyau/projet.ts';
+
+type Valeurs = Record<string, string | boolean | string[] | undefined>;
+
+interface Commande {
+  usage: string;
+  aide: string;
+  /** Nombre d'arguments obligatoires. */
+  args: number;
+  options?: ParseArgsOptionsConfig;
+  faire: (args: string[], o: Valeurs) => Promise<unknown>;
+}
+
+const T = { type: 'string' } as const;
+const B = { type: 'boolean' } as const;
+
+const texte = (o: Valeurs, cle: string) => (typeof o[cle] === 'string' ? (o[cle] as string) : undefined);
+function requis(o: Valeurs, cle: string): string {
+  const v = texte(o, cle);
+  if (!v) throw new ErreurRude(`Option --${cle} obligatoire`);
+  return v;
+}
+function nombre(o: Valeurs, cle: string): number | undefined {
+  const v = texte(o, cle);
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (v.trim() === '' || !Number.isFinite(n)) throw new ErreurRude(`--${cle} : nombre attendu, reçu « ${v} »`);
+  return n;
+}
+function nombreRequis(o: Valeurs, cle: string): number {
+  requis(o, cle);
+  return nombre(o, cle)!;
+}
+/** Retire les options absentes, pour laisser jouer les valeurs par défaut des modules. */
+const sansVide = <O extends object>(o: O) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof O]: Exclude<O[K], undefined> };
+
+const COMMANDES: Record<string, Commande> = {
+  docteur: {
+    usage: 'docteur', aide: 'Ce qui marche et ce qui manque sur la machine', args: 0,
+    faire: async () => (await import('./controle/docteur.ts')).docteur(),
+  },
+  nouveau: {
+    usage: 'nouveau <projet> --titre "…" [--format short|youtube|carre|portrait] [--langue fr]', aide: 'Crée un projet', args: 1,
+    options: { titre: T, format: T, langue: T },
+    faire: async ([nom], o) => ({ dossier: projets.dossierDe(nom!), projet: projets.creerProjet(nom!, texte(o, 'titre') ?? nom!, texte(o, 'format') ?? 'short', texte(o, 'langue')) }),
+  },
+  projets: { usage: 'projets', aide: 'Liste les projets', args: 0, faire: async () => projets.listerProjets() },
+  verifier: {
+    usage: 'verifier <projet>', aide: 'Vérifie projet.json et la présence des médias', args: 1,
+    faire: async ([nom]) => {
+      const { existsSync } = await import('node:fs');
+      const p = projets.lireProjet(nom!);
+      const sources = [
+        ...p.calques.flatMap((c) => ('source' in c ? [[c.id, c.source]] : c.type === 'code' ? [[c.id, c.module]] : [])),
+        ...p.sons.map((s) => [s.id, s.source]),
+        ...(p.sousTitres ? [['sousTitres', p.sousTitres.fichier]] : []),
+      ] as [string, string][];
+      const manquants = sources.filter(([, s]) => !existsSync(projets.cheminMedia(nom!, s))).map(([id, s]) => `${id} : ${s}`);
+      if (manquants.length) throw new ErreurRude(`Médias manquants :\n- ${manquants.join('\n- ')}`);
+      return { ok: true, duree: projets.dureeProjet(p), calques: p.calques.length, sons: p.sons.length };
+    },
+  },
+  image: {
+    usage: 'image <projet> --prompt "…" --fichier nom [--format …] [--qualite standard|photo-rapide|photo] [--graine n]', aide: 'Génère une image (prompt en anglais conseillé)', args: 1,
+    options: { prompt: T, fichier: T, format: T, qualite: T, graine: T },
+    faire: async ([nom], o) => {
+      const qualite = texte(o, 'qualite');
+      if (qualite && !['standard', 'photo-rapide', 'photo'].includes(qualite)) throw new ErreurRude('--qualite : standard, photo-rapide ou photo');
+      return (await import('./generation/atelier.ts')).genererImage(nom!, sansVide({ prompt: requis(o, 'prompt'), fichier: requis(o, 'fichier'), format: texte(o, 'format'), qualite: qualite as 'standard' | undefined, graine: nombre(o, 'graine') }));
+    },
+  },
+  retoucher: {
+    usage: 'retoucher <projet> --prompt "…" --image medias/a.png [--image medias/ref.png] --fichier nom', aide: 'Modifie une image ; les suivantes servent de références', args: 1,
+    options: { prompt: T, image: { type: 'string', multiple: true }, fichier: T, graine: T },
+    faire: async ([nom], o) => {
+      const images = (o.image as string[] | undefined) ?? [];
+      if (!images.length) throw new ErreurRude('Option --image obligatoire');
+      return (await import('./generation/atelier.ts')).retoucherImage(nom!, sansVide({ prompt: requis(o, 'prompt'), images, fichier: requis(o, 'fichier'), graine: nombre(o, 'graine') }));
+    },
+  },
+  detourer: {
+    usage: 'detourer <projet> --image medias/a.png [--fichier nom]', aide: 'Retire le fond d’une image', args: 1,
+    options: { image: T, fichier: T },
+    faire: async ([nom], o) => (await import('./generation/atelier.ts')).detourer(nom!, sansVide({ image: requis(o, 'image'), fichier: texte(o, 'fichier') })),
+  },
+  clip: {
+    usage: 'clip <projet> --prompt "…" --fichier nom [--image medias/a.png] [--secondes 2]', aide: 'Génère un clip vidéo (plusieurs minutes de calcul)', args: 1,
+    options: { prompt: T, fichier: T, image: T, secondes: T, format: T, graine: T },
+    faire: async ([nom], o) => (await import('./generation/atelier.ts')).genererClip(nom!, sansVide({ prompt: requis(o, 'prompt'), fichier: requis(o, 'fichier'), image: texte(o, 'image'), secondes: nombre(o, 'secondes'), format: texte(o, 'format'), graine: nombre(o, 'graine') })),
+  },
+  modele3d: {
+    usage: 'modele3d <projet> --image medias/a.png [--fichier nom] [--resolution 256]', aide: 'Transforme une image en modèle 3D (.glb)', args: 1,
+    options: { image: T, fichier: T, resolution: T },
+    faire: async ([nom], o) => (await import('./generation/trois_d.ts')).modele3d(nom!, sansVide({ image: requis(o, 'image'), fichier: texte(o, 'fichier'), resolution: nombre(o, 'resolution') })),
+  },
+  scene3d: {
+    usage: 'scene3d <projet> (--glb medias/a.glb | --texte "…" | --script s.py) --duree 4 [--mouvement …] [--ambiance …] [--fond #…] [--transparent]', aide: 'Rend une scène 3D animée avec Blender', args: 1,
+    options: { glb: T, texte: T, script: T, duree: T, mouvement: T, ambiance: T, fond: T, transparent: B, largeur: T, hauteur: T, ips: T, fichier: T },
+    faire: async ([nom], o) => {
+      type Demande = Parameters<typeof import('./generation/trois_d.ts').scene3d>[1];
+      const demande = sansVide({
+        glb: texte(o, 'glb'), texte: texte(o, 'texte'), script: texte(o, 'script'), duree: nombreRequis(o, 'duree'), mouvement: texte(o, 'mouvement'), ambiance: texte(o, 'ambiance'),
+        fond: texte(o, 'fond'), transparent: o.transparent === true ? true : undefined, largeur: nombre(o, 'largeur'), hauteur: nombre(o, 'hauteur'), ips: nombre(o, 'ips'), fichier: texte(o, 'fichier'),
+      });
+      return (await import('./generation/trois_d.ts')).scene3d(nom!, demande as Demande);
+    },
+  },
+  voix: {
+    usage: 'voix <projet> --texte "…" --fichier nom [--voix …] [--langue fr] [--style "…"]', aide: 'Voix off avec calage au mot ; `rude voix --liste` montre les voix', args: 0,
+    options: { texte: T, fichier: T, voix: T, langue: T, style: T, graine: T, liste: B },
+    faire: async ([nom], o) => {
+      const son = await import('./generation/son.ts');
+      if (o.liste) return son.VOIX;
+      if (!nom) throw new ErreurRude('Projet manquant');
+      return son.genererVoix(nom, sansVide({ texte: requis(o, 'texte'), fichier: requis(o, 'fichier'), voix: texte(o, 'voix'), langue: texte(o, 'langue'), style: texte(o, 'style'), graine: nombre(o, 'graine') }));
+    },
+  },
+  musique: {
+    usage: 'musique <projet> --prompt "…" --duree 30 --fichier nom [--graine n]', aide: 'Musique (prompt en anglais)', args: 1,
+    options: { prompt: T, duree: T, fichier: T, graine: T },
+    faire: async ([nom], o) => (await import('./generation/son.ts')).genererMusique(nom!, sansVide({ prompt: requis(o, 'prompt'), duree: nombreRequis(o, 'duree'), fichier: requis(o, 'fichier'), graine: nombre(o, 'graine') })),
+  },
+  bruitage: {
+    usage: 'bruitage <projet> --prompt "…" --duree 4 --fichier nom [--graine n]', aide: 'Bruitage ou ambiance (prompt en anglais)', args: 1,
+    options: { prompt: T, duree: T, fichier: T, graine: T },
+    faire: async ([nom], o) => (await import('./generation/son.ts')).genererBruitage(nom!, sansVide({ prompt: requis(o, 'prompt'), duree: nombreRequis(o, 'duree'), fichier: requis(o, 'fichier'), graine: nombre(o, 'graine') })),
+  },
+  soustitrer: {
+    usage: 'soustitrer <projet> [--source medias/a.mp4] [--langue fr|auto]', aide: 'Sous-titres depuis les voix du projet, ou transcription d’un fichier', args: 1,
+    options: { source: T, langue: T, fichier: T },
+    faire: async ([nom], o) => {
+      const l = await import('./langue/index.ts');
+      const source = texte(o, 'source');
+      return source ? l.transcrire(nom!, sansVide({ source, langue: texte(o, 'langue'), fichier: texte(o, 'fichier') })) : l.sousTitrerProjet(nom!);
+    },
+  },
+  traduire: {
+    usage: 'traduire <projet> --vers en [--source soustitres/fr.json] [--textes lignes.json]', aide: 'Traduit les sous-titres ; --textes : liste JSON écrite par Claude, un texte par segment', args: 1,
+    options: { vers: T, source: T, textes: T },
+    faire: async ([nom], o) => {
+      const f = texte(o, 'textes');
+      const textes = f ? (JSON.parse(readFileSync(resolve(f), 'utf8')) as string[]) : undefined;
+      return (await import('./langue/index.ts')).traduire(nom!, sansVide({ vers: requis(o, 'vers'), source: texte(o, 'source'), textes }));
+    },
+  },
+  exporter: {
+    usage: 'exporter <projet> --source soustitres/fr.json --format srt|vtt', aide: 'Exporte des sous-titres', args: 1,
+    options: { source: T, format: T },
+    faire: async ([nom], o) => {
+      const format = requis(o, 'format');
+      if (format !== 'srt' && format !== 'vtt') throw new ErreurRude('--format : srt ou vtt');
+      return (await import('./langue/index.ts')).exporter(nom!, { source: requis(o, 'source'), format });
+    },
+  },
+  apercu: {
+    usage: 'apercu <projet> --t 1.5 | --t 0,2,4,6 [--format …]', aide: 'Image à un instant, ou planche de plusieurs instants, à regarder avant le rendu', args: 1,
+    options: { t: T, format: T, sortie: T },
+    faire: async ([nom], o) => {
+      const temps = requis(o, 't').split(',').map(Number);
+      if (temps.some((t) => !Number.isFinite(t) || t < 0)) throw new ErreurRude('--t : secondes séparées par des virgules');
+      return (await import('./rendu/index.ts')).apercu(nom!, temps, sansVide({ format: texte(o, 'format'), sortie: texte(o, 'sortie') }));
+    },
+  },
+  rendre: {
+    usage: 'rendre <projet> [--brouillon] [--format youtube] [--de 3 --a 8] [--sortie …]', aide: 'Produit le MP4 puis le contrôle', args: 1,
+    options: { brouillon: B, format: T, de: T, a: T, sortie: T },
+    faire: async ([nom], o) => {
+      const r = await (await import('./rendu/index.ts')).rendre(nom!, sansVide({ brouillon: o.brouillon === true ? true : undefined, format: texte(o, 'format'), de: nombre(o, 'de'), a: nombre(o, 'a'), sortie: texte(o, 'sortie') }));
+      const p = projets.lireProjet(nom!);
+      const controle = await (await import('./controle/controle.ts')).controler(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: p.sons.length > 0 });
+      return { ...r, controle };
+    },
+  },
+  controler: {
+    usage: 'controler <fichier.mp4>', aide: 'Contrôle qualité d’une vidéo', args: 1,
+    faire: async ([f]) => (await import('./controle/controle.ts')).controler(resolve(f!)),
+  },
+  obs: {
+    usage: 'obs configurer | etat | demarrer | arreter <projet> --fichier nom', aide: 'Capture d’écran avec OBS', args: 1,
+    options: { fichier: T },
+    faire: async ([action, nom], o) => {
+      const obs = await import('./capture/obs.ts');
+      if (action === 'configurer') return obs.configurerObs();
+      if (action === 'etat') return obs.etatObs();
+      if (action === 'demarrer') return obs.demarrerCapture();
+      if (action === 'arreter') {
+        if (!nom) throw new ErreurRude('Projet manquant');
+        return obs.arreterCapture(nom, texte(o, 'fichier') ?? 'capture');
+      }
+      throw new ErreurRude(`Action inconnue : ${action}`, 'configurer, etat, demarrer ou arreter');
+    },
+  },
+};
+
+function aide(): string {
+  const lignes = Object.values(COMMANDES).map((c) => `  rude ${c.usage}\n      ${c.aide}`);
+  return `Rude : studio vidéo local piloté par Claude Code\n\n${lignes.join('\n')}\n`;
+}
+
+async function principal(argv: string[]): Promise<void> {
+  const [nom, ...reste] = argv;
+  if (!nom || nom === 'aide' || nom === '--help' || nom === '-h') return void process.stdout.write(aide());
+  const commande = Object.hasOwn(COMMANDES, nom) ? COMMANDES[nom] : undefined;
+  if (!commande) throw new ErreurRude(`Commande inconnue : ${nom}`, 'rude aide');
+  let lus;
+  try {
+    lus = parseArgs({ args: reste, options: commande.options ?? {}, allowPositionals: true });
+  } catch (e) {
+    throw new ErreurRude(messageDe(e), `rude ${commande.usage}`);
+  }
+  if (lus.positionals.length < commande.args) throw new ErreurRude('Argument manquant', `rude ${commande.usage}`);
+  const resultat = await commande.faire(lus.positionals, lus.values as Valeurs);
+  process.stdout.write(JSON.stringify(resultat ?? { ok: true }, null, 2) + '\n');
+}
+
+principal(process.argv.slice(2)).then(
+  () => process.exit(0),
+  (e: unknown) => {
+    process.stderr.write(`Erreur : ${messageDe(e)}\n`);
+    if (e instanceof ErreurRude && e.aide) process.stderr.write(`Aide : ${e.aide}\n`);
+    if (!(e instanceof ErreurRude) && process.env.RUDE_DEBUG) console.error(e);
+    process.exit(1);
+  },
+);

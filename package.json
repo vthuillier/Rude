@@ -12,7 +12,8 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
-    "types": "tsc -p ."
+    "types": "tsc -p .",
+    "pipeline": "node scripts/pipeline.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1"

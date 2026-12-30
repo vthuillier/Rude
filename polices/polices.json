@@ -1,0 +1,56 @@
+[
+  {
+    "famille": "Poppins",
+    "graisses": [400, 500, 600, 700, 800, 900],
+    "fichiers": ["Poppins-Regular.ttf", "Poppins-Medium.ttf", "Poppins-SemiBold.ttf", "Poppins-Bold.ttf", "Poppins-ExtraBold.ttf", "Poppins-Black.ttf"],
+    "usage": "Texte courant et titres propres et lisibles, à utiliser pour les intertitres, les légendes et les accroches sur fond clair ou sombre."
+  },
+  {
+    "famille": "Anton",
+    "graisses": [400],
+    "fichiers": ["Anton-Regular.ttf"],
+    "usage": "Gros titres très condensés et percutants en capitales, à utiliser pour l'ouverture d'une vidéo ou pour mettre en avant un chiffre fort."
+  },
+  {
+    "famille": "Bebas Neue",
+    "graisses": [400],
+    "fichiers": ["BebasNeue-Regular.ttf"],
+    "usage": "Intertitres et étiquettes condensées en capitales, à utiliser pour les titres de chapitre ou les bandeaux à l'écran."
+  },
+  {
+    "famille": "Archivo Black",
+    "graisses": [400],
+    "fichiers": ["ArchivoBlack-Regular.ttf"],
+    "usage": "Titres massifs et très visibles, à utiliser pour les accroches courtes et les mots-clés qui doivent frapper."
+  },
+  {
+    "famille": "Bangers",
+    "graisses": [400],
+    "fichiers": ["Bangers-Regular.ttf"],
+    "usage": "Style bande dessinée ou comique, à utiliser pour les onomatopées, les réactions et les gags."
+  },
+  {
+    "famille": "DM Serif Display",
+    "graisses": [400],
+    "fichiers": ["DMSerifDisplay-Regular.ttf"],
+    "usage": "Titres élégants à empattements, à utiliser pour une ambiance éditoriale, sobre ou nostalgique."
+  },
+  {
+    "famille": "Permanent Marker",
+    "graisses": [400],
+    "fichiers": ["PermanentMarker-Regular.ttf"],
+    "usage": "Écriture de feutre manuscrite, à utiliser pour les annotations, les surlignages et les notes écrites à la main."
+  },
+  {
+    "famille": "Space Mono",
+    "graisses": [400, 700],
+    "fichiers": ["SpaceMono-Regular.ttf", "SpaceMono-Bold.ttf"],
+    "usage": "Monospace technique, à utiliser pour le code, les données, les chiffres de terminal ou une ambiance informatique."
+  },
+  {
+    "famille": "Pacifico",
+    "graisses": [400],
+    "fichiers": ["Pacifico-Regular.ttf"],
+    "usage": "Script arrondi et chaleureux, à utiliser pour les mots d'accroche décontractés, les signatures ou les touches estivales."
+  }
+]
