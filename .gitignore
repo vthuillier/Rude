@@ -11,3 +11,7 @@ projets/*/rendus/
 projets/*/originaux/
 projets/*/analyses/
 projets/*/montages/
+# Les vidéos de chacun restent chez lui : seules les démos sont publiées.
+projets/*
+!projets/demo/
+!projets/demo-*/
