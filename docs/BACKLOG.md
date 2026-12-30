@@ -35,11 +35,19 @@
 - [x] M4 Nettoyer la voix, synchroniser un son séparé
 - [x] M5 Cadre mobile, étalonnage, détourage vidéo
 - [x] M6 Essai de chaque point de départ : vidéo, son seul, image seule, idée
+- [x] M7 Première vraie vidéo de téléphone montée de bout en bout (horizontale, sans HDR)
+
+## À vérifier
+- [ ] Voix françaises : écoute par Valentin (la mesure ne détecte pas un accent léger)
+- [ ] Voix imitées de corpus publics : décider si la règle « pas de voix clonée » de `CLAUDE.md` les autorise, avec crédit CC BY
+- [ ] Vraie vidéo HDR et vraie vidéo filmée à la verticale (essais fabriqués seulement)
+- [ ] Détourage vidéo d'une vraie personne qui bouge
+- [ ] Relancer le test des clips (`npm run pipeline -- --clip`) depuis les changements du lot 3
+- [ ] `scripts/installer.sh` : jamais exécuté en entier
 
 ## Plus tard
-- [ ] Doublage avec recalage du montage
-- [ ] Modèle 3D de meilleure qualité quand un modèle libre tiendra dans 16 Go
-- [ ] Publication, avec accord explicite
-- [ ] Choisir la voix par défaut à l'oreille (aucune n'est née française)
-- [ ] Vidéos HDR et vidéos de téléphone tournées : à tester
+- [ ] Suivi du cadre sur deux visages (`cadreVisage` ne suit que le principal ; décalage réglé à la main dans `rush-tel`)
+- [ ] 3D : gros plans plus nets, calcul plus court que 15 à 25 min
 - [ ] Verrou : servir les demandes dans leur ordre d'arrivée
+- [ ] Doublage avec recalage du montage
+- [ ] Publication, avec accord explicite
