@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-const D = '/Volumes/SSD/Documents/Projets/Rude/projets/demo/';
+const D = import.meta.dirname + '/';
 const p = JSON.parse(readFileSync(D + 'projet.json'));
 const fiche = (n) => JSON.parse(readFileSync(D + `medias/${n}.wav.json`));
 const deb = { a1: 0.3, a2: 3.2, a3: 9.1, a4: 14.1, a4c: 15.7, a4b: 18.7, a5: 21.9, a6: 25.4, a7: 30.1 };

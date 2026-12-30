@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -13,6 +13,16 @@ const { creerProjet, lireProjet, ecrireProjet, cheminMedia, nouveauMedia, dureeP
 const { erreursDe } = await import('../src/noyau/validation.ts');
 const { avecVerrou } = await import('../src/noyau/verrou.ts');
 const { lancer } = await import('../src/noyau/processus.ts');
+const { choisirAtelier } = await import('../src/noyau/config.ts');
+
+test('Atelier : le voisin passe avant le sous-module, un dossier vide est ignoré', () => {
+  const [voisin, module] = [join(dossier, 'voisin'), join(dossier, 'module')];
+  mkdirSync(voisin, { recursive: true });
+  assert.equal(choisirAtelier([voisin, module]), module);
+  mkdirSync(join(voisin, 'src/providers/drawthings'), { recursive: true });
+  writeFileSync(join(voisin, 'src/providers/drawthings/client.ts'), '');
+  assert.equal(choisirAtelier([voisin, module]), voisin);
+});
 
 test('un projet créé se relit à l’identique', () => {
   const p = creerProjet('essai', 'Essai', 'short');

@@ -30,7 +30,7 @@ interface ClientDT {
 
 async function importer<T>(relatif: string): Promise<T> {
   const fichier = join(lireConfig().atelier, relatif);
-  if (!existsSync(fichier)) throw new ErreurRude(`Atelier introuvable : ${fichier}`, 'Vérifiez « atelier » dans config/rude.json.');
+  if (!existsSync(fichier)) throw new ErreurRude(`Atelier introuvable : ${fichier}`, 'Lancez `git submodule update --init`, puis `npm ci` dans atelier/ (ou vérifiez « atelier » dans config/rude.json).');
   return (await import(pathToFileURL(fichier).href)) as T;
 }
 

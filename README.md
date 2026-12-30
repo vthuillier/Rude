@@ -15,6 +15,7 @@ réunis dans une seule commande pilotée par Claude Code.
 ![three.js](https://img.shields.io/badge/three.js-WebGPU-0b0b1a?style=flat-square&logo=threedotjs&logoColor=white)
 ![Blender](https://img.shields.io/badge/Blender-3D-0b0b1a?style=flat-square&logo=blender&logoColor=E87D0D)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-pilote-0b0b1a?style=flat-square&logo=claude&logoColor=D97757)
+![GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-e0407b?style=flat-square)
 
 [Démos](#démos) · [Démarrer](#démarrer) · [Fonctions](#fonctions) · [Commandes](#commandes) · [Documentation](#documentation)
 
@@ -44,7 +45,7 @@ Quatre extraits de vidéos produites par Rude. Leurs montages sont dans [`projet
 Il faut un Mac Apple Silicon, [Homebrew](https://brew.sh), Node 26, les outils de développement Xcode et [Claude Code](https://claude.com/claude-code).
 
 ```sh
-git clone https://github.com/vthuillier/Rude.git
+git clone --recurse-submodules https://github.com/vthuillier/Rude.git
 cd Rude
 brew install ffmpeg uv whisper.cpp blender ollama
 scripts/installer.sh      # outils et modèles, environ 24 Go
@@ -59,7 +60,7 @@ Puis demande ta vidéo, en français :
 Claude suit [`CLAUDE.md`](CLAUDE.md) : il écrit, génère, monte, regarde le résultat et le corrige. La vidéo arrive dans `projets/<nom>/rendus/`.
 
 > [!IMPORTANT]
-> Les images et les clips passent par **Draw Things** et par **Atelier**, un projet voisin attendu dans `../atelier` et absent de ce dépôt. Sans eux, `rude image`, `rude retoucher` et `rude clip` ne marchent pas. Le chemin se règle dans [`config/rude.json`](config/rude.json).
+> Les images et les clips passent par [**Atelier**](https://github.com/vthuillier/atelier), inclus en sous-module, et par le serveur **Draw Things**, à installer avec ses modèles : [marche à suivre](https://github.com/vthuillier/atelier#démarrer). Sans lui, pas de `rude image`, `rude retoucher`, `rude clip`, ni de `rude modele3d` en haute qualité. Un dossier `../atelier` déjà présent est utilisé en priorité.
 
 > [!NOTE]
 > Rude est conçu pour un Mac mini M6 avec 16 Go de mémoire : un seul modèle lourd tourne à la fois. Le script d'installation n'a pas encore été exécuté en entier sur une machine neuve.
@@ -192,6 +193,12 @@ npm run pipeline -- --clip      # clips générés, plusieurs minutes
 | [Décisions](docs/DECISIONS.md) | les choix et leurs raisons |
 | [Effets](docs/EFFETS.md) | écrire un module three.js |
 | [Gestes](docs/GESTES.md) | animer un personnage 3D |
-| [Licences](docs/LICENCES.md) | voix et bibliothèques à créditer |
+| [Licences](docs/LICENCES.md) | ce qui est à créditer |
 | [Backlog](docs/BACKLOG.md) | ce qui reste à faire |
 | [Format du montage](src/noyau/types.ts) | `projet.json`, champ par champ |
+
+## Licence
+
+Rude est publié sous [GNU GPL version 3](LICENSE), comme Atelier. Tes vidéos restent à toi : la licence porte sur le code.
+
+Les voix, les polices et les modèles gardent leur propre licence. Une vidéo qui utilise les voix françaises fournies doit les créditer : voir [`docs/LICENCES.md`](docs/LICENCES.md).

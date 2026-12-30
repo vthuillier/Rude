@@ -33,6 +33,7 @@ blender/            scène 3D animée, pose d'un squelette
 natif/              détourage Swift
 polices/            polices libres
 exemples/           modules à copier dans un projet : calques `code`, effets three.js, gestes et squelette
+atelier/            sous-module Atelier : images et clips, si `../atelier` n'existe pas
 prototypes/         essais isolés, hors de `rude`
 test/               tests, stockage temporaire
 projets/<nom>/      projet.json, medias/, soustitres/, rendus/

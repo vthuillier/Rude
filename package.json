@@ -2,6 +2,7 @@
   "name": "rude",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "Studio vidéo local piloté par Claude Code",
   "type": "module",
   "engines": {

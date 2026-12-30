@@ -9,6 +9,11 @@ export HF_HOME="$RACINE/modeles/hf" HF_HUB_DISABLE_TELEMETRY=1
 mkdir -p outils modeles/whisper projets
 
 npm ci
+# Atelier (images et clips) : le dossier voisin s'il existe, sinon le sous-module.
+if [ ! -f ../atelier/src/providers/drawthings/client.ts ]; then
+  git submodule update --init atelier
+  (cd atelier && npm ci)
+fi
 swiftc -O natif/detourer.swift -o outils/detourer
 swiftc -O natif/visages.swift -o outils/visages
 swiftc -O natif/personne.swift -o outils/personne

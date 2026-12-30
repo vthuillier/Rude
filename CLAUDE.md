@@ -59,7 +59,7 @@ Ses originaux restent intacts dans `originaux/`. On peut recadrer, étalonner, c
 
 ## Règles
 
-- `../atelier` et les autres projets voisins : lecture seule.
+- `../atelier`, sa copie `atelier/` (sous-module) et les autres projets voisins : lecture seule.
 - Rien n'est publié ni envoyé en ligne.
 - Pas de personne réelle mise en scène, pas de voix clonée.
 - Une génération ne remplace jamais un fichier : elle prend un nouveau nom.

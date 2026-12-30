@@ -1,4 +1,12 @@
-# Licences à créditer
+# Licences
+
+Rude est sous [GNU GPL version 3](../LICENSE), comme [Atelier](https://github.com/vthuillier/atelier), dont il importe le code. La licence porte sur le code : elle ne s'étend pas aux vidéos produites.
+
+Gardent leur propre licence :
+
+- les voix de `python/audio/voix/` (CC BY 4.0, ci-dessous) ;
+- les polices de `polices/` (SIL OFL 1.1, et Apache 2.0 pour Permanent Marker), textes dans `polices/licences/` ;
+- les modèles téléchargés par `scripts/installer.sh` ou par Draw Things, absents du dépôt : vérifier la licence de chacun avant un usage commercial.
 
 ## Voix françaises (`python/audio/voix/`)
 
