@@ -38,6 +38,10 @@ describe('demandes', () => {
     refus({ texte: 'a', fond: 'bleu' }, /Fond/);
     refus({ texte: 'a', largeur: 321 }, /largeur/);
     refus({ texte: 'a', ips: 0 }, /ips/);
+    refus({ texte: 'a', qualite: 'ultra' }, /Qualité/);
+    refus({ texte: 'a', zone: [0.8, 0.2] }, /Zone/);
+    refus({ texte: 'a', zone: [0.2] }, /Zone/);
+    refus({ texte: 'a', zone: [Number.NaN, 0.8] }, /Zone/);
     refus({ glb: 'medias/absent.glb' }, /introuvable/);
     refus({ script: '../ailleurs.py' }, /hors du projet/);
   });
@@ -46,11 +50,17 @@ describe('demandes', () => {
     const s = preparerScene('essai', { texte: 'Un\\nDeux', duree: 2 });
     assert.deepEqual([s.largeur, s.hauteur, s.ips, s.images, s.mouvement, s.ambiance, s.transparent], [1080, 1920, 30, 60, 'approche', 'studio', false]);
     assert.equal(s.texte, 'Un\nDeux');
+    assert.equal(s.qualite, 'standard');
+    writeFileSync(join(medias, 'vide.glb'), '');
+    assert.equal(preparerScene('essai', { glb: 'medias/vide.glb', duree: 2 }).mouvement, 'balancier');
   });
 
   test('modèle 3D et images : refus avant tout calcul', async () => {
     await assert.rejects(modele3d('essai', { image: 'medias/absente.png' }), /introuvable/);
     await assert.rejects(modele3d('essai', { image: 'medias/a.png', resolution: 4000 }), /Résolution/);
+    await assert.rejects(modele3d('essai', { image: 'medias/a.png', qualite: 'ultra' as never }), /Qualité/);
+    await assert.rejects(modele3d('essai', { image: 'medias/a.png', qualite: 'haute', resolution: 256 }), /mode rapide/);
+    await assert.rejects(modele3d('essai', { image: 'medias/a.png', graine: -1 }), /Graine/);
     await assert.rejects(genererImage('essai', { prompt: ' ', fichier: 'a' }), /Prompt vide/);
     await assert.rejects(genererClip('essai', { prompt: 'x', fichier: 'a', secondes: 0.2 }), /Durée/);
     await assert.rejects(genererClip('essai', { prompt: 'x', fichier: 'a', image: 'medias/absente.png' }), /introuvable/);
@@ -113,6 +123,33 @@ describe('Blender', { skip: !existsSync(lireConfig().blender) && 'Blender absent
     assert.ok(v > 220 && r < 40 && b < 40, `fond vert attendu : ${r},${v},${b}`);
     const centre = pixel(p, 320, 160, 90);
     assert.ok(!(centre[1] > 220 && centre[0] < 40), 'le cube doit occuper le centre');
+  });
+
+  test('couleurs fidèles : une bille mate rend sa propre teinte, sans dominante bleue', async () => {
+    // #c86428 en linéaire.
+    writeFileSync(join(dossierDe('essai'), 'bille.py'), [
+      'bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32)', 'bpy.ops.object.shade_smooth()', "m = bpy.data.materials.new('m')", 'm.use_nodes = True',
+      "p = m.node_tree.nodes['Principled BSDF'].inputs", "p['Base Color'].default_value = (0.578, 0.127, 0.021, 1)", "p['Roughness'].default_value = 0.8",
+      'bpy.context.object.data.materials.append(m)', ''].join('\n'));
+    const m = await scene3d('essai', { script: 'bille.py', duree: 0.1, mouvement: 'flottement', ...petit });
+    const p = await pixels(m.chemin, 0);
+    const vu = pixel(p, 320, 160, 84);
+    for (const [i, attendu] of [200, 100, 40].entries()) assert.ok(Math.abs(vu[i]! - attendu) < 32, `attendu proche de 200,100,40 : ${vu.join(',')}`);
+    const [r, , b] = pixel(p, 320, 6, 6);
+    assert.ok(r >= b, `décor neutre ou chaud attendu : ${r} rouge, ${b} bleu`);
+  });
+
+  test('zone et balancier : sujet dans la bande demandée, boucle sans saut', async () => {
+    writeFileSync(join(dossierDe('essai'), 'cube.py'), 'bpy.ops.mesh.primitive_cube_add()\n');
+    const taille = { largeur: 180, hauteur: 320, ips: 10 };
+    const m = await scene3d('essai', { script: 'cube.py', duree: 0.8, mouvement: 'balancier', transparent: true, zone: [0.4, 0.8], qualite: 'rapide', ...taille });
+    for (const image of [0, 2]) {
+      const p = await pixels(m.chemin, image);
+      const lignes = Array.from({ length: 320 }, (_, y) => y).filter((y) => Array.from({ length: 180 }, (_, x) => p[(y * 180 + x) * 4 + 3]!).some((a) => a > 128));
+      assert.ok(lignes[0]! >= 0.39 * 320 && lignes.at(-1)! <= 0.81 * 320, `sujet entre ${lignes[0]} et ${lignes.at(-1)} sur 320`);
+    }
+    // Le cube est vu de biais au quart du plan (35°), de face au départ.
+    assert.notDeepEqual(await pixels(m.chemin, 0), await pixels(m.chemin, 2));
   });
 
   test('un script fautif est signalé', async () => {

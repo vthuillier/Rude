@@ -42,6 +42,7 @@ Ses originaux restent intacts dans `originaux/`. On peut recadrer, étalonner, c
 
 - **Un seul modèle lourd à la fois.** Le verrou s'en charge : n'essaie pas de paralléliser les générations, n'efface pas `.cache/verrou.json`.
 - **Les clips coûtent cher** (plusieurs minutes pour 2 s). Préfère une image avec `camera`, une scène 3D ou un calque `code`. Garde les clips pour un ou deux plans forts, lancés en arrière-plan. Passe-les ensuite dans `rude ralentir` : 2,3 s générées donnent près de 4 s fluides à `--vitesse 0.6`.
+- **Un modèle 3D prend 15 à 25 min** (`modele3d`, haute qualité par défaut) : lance-le en arrière-plan. `--qualite rapide` donne une ébauche en 15 s, trop grossière pour une vidéo. Montre la face et les trois-quarts (`balancier`), évite le tour complet et le très gros plan.
 - **Prompts en anglais** pour les images, la musique et les bruitages. Voix et textes dans la langue de la vidéo.
 - **Aucun texte dans les images générées** : il sort déformé. Le texte se fait avec un calque `texte`.
 - **Unités.** Positions et tailles en fractions du cadre, `x` et `y` au centre du calque ; temps en secondes ; clés comptées depuis le début du calque.

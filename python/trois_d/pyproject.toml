@@ -3,6 +3,22 @@ name = "rude-3d"
 version = "0.1.0"
 description = "Image vers modèle 3D (TripoSR)"
 requires-python = "==3.12.*"
-dependencies = ["torch", "torchvision", "transformers<5", "einops", "omegaconf", "trimesh", "scikit-image", "pillow", "huggingface-hub", "safetensors", "numpy", "scipy"]
+dependencies = [
+    "torch",
+    "torchvision",
+    "transformers>=4.57,<5",
+    "einops",
+    "omegaconf",
+    "trimesh",
+    "scikit-image",
+    "pillow",
+    "huggingface-hub",
+    "safetensors",
+    "numpy",
+    "scipy",
+    "diffusers<0.37",
+    "xatlas>=0.0.11",
+    "fast-simplification>=0.2.0",
+]
 [tool.uv]
 package = false

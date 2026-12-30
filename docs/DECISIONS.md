@@ -8,15 +8,23 @@ Règle : à choix multiples, le plus simple l'emporte, avec la raison.
 | Langage | TypeScript exécuté directement par Node 26 | Même pile qu'Atelier, aucun build | Rust (plus long à faire évoluer), tout Python (plus gourmand) |
 | Assemblage | Canvas Skia (`@napi-rs/canvas`) envoyé à ffmpeg | Une image en mémoire à la fois, textes et animations libres, aucun navigateur | Remotion (Chrome, mémoire), filtres ffmpeg (le ffmpeg installé n'a ni `drawtext` ni `ass`) |
 | Images et clips | Code d'Atelier importé en lecture seule | Mêmes modèles et réglages, prompt de Claude transmis tel quel, rien d'écrit chez Atelier | API HTTP d'Atelier (Qwen réécrirait les prompts) |
-| Image vers 3D | TripoSR | MIT, 1,7 Go, sans compte, tient en mémoire | Pixal3D (24 Go, DINOv3 à accès manuel), TRELLIS.2 (testé sur 128 Go seulement), Hunyuan3D (licence à clauses territoriales) |
+| Image vers 3D, forme | TripoSG, 1,5 milliard de paramètres | MIT, poids libres sans compte (8 Go), encodeur DINOv2 ; surfaces nettes ; 5,5 à 7,5 Go de mémoire en passant les réseaux un par un | TripoSR (surface bosselée, gardé comme mode « rapide »), Pixal3D et TRELLIS.2 (DINOv3, accord manuel de l'éditeur), Hunyuan3D (licence excluant l'Union européenne) |
+| Image vers 3D, décodage de la surface | Extraction écrite pour Rude, grille 512 affinée près de la surface | Précision simple, tient en mémoire | Décodeur rapide FlashVDM fourni avec TripoSG (licence Tencent excluant l'Union européenne) et `diso` (non commercial) : jamais installés |
+| Image vers 3D, texture | Image source projetée sous son angle retrouvé, puis quatre côtés peints par la retouche d'images et recalés, fondus en 4096 x 4096 | Le visage reste celui de l'image, aucun modèle en plus. Une vue peinte est refaite (3 essais) si sa silhouette ou ses couleurs déjà connues ne correspondent pas | Couleur par sommet (baveuse), modèles de texture 3D (réservés à la recherche ou sous licence restrictive) |
+| Image vers 3D, projection et fusion | numpy, dans `python/trois_d` | Même calcul pour guider la retouche et pour cuire la texture, réglage fin des bords | Cuisson dans Blender (moins de contrôle sur les bords et les raccords) |
 | Détourage | Apple Vision | Intégré à macOS, moins d'une seconde | rembg (modèle en plus) |
-| 3D animée | Blender, moteur EEVEE | Déjà installé | three.js |
-| Voix | Qwen3-TTS 1.7B CustomVoice 8 bits | Apache 2.0, français, voix prédéfinies, style réglable | Kokoro (une seule voix française), clonage (la voix de Valentin appartient à un autre service) |
+| 3D animée | Blender, moteur EEVEE ; Cycles en qualité « haute » | Déjà installé | three.js |
+| Mouvement par défaut d'un modèle | `balancier`, de -35° à +35° | Montre la face, la mieux connue ; le dos est inventé | `tourniquet`, qui passe par le dos |
+| Voix | En français : Qwen3-TTS 1.7B Base 8 bits imitant un extrait de locuteur natif (corpus CC BY 4.0, `antoine`, `claire`, `louis`). Autres langues : Qwen3-TTS CustomVoice | Les voix CustomVoice, sans Français natif, lisaient des phrases françaises à l'anglaise (8 sur 29 pour `aiden`, 0 pour les trois voix retenues). Apache 2.0, déjà dans mlx-audio. Exception voulue à « pas de voix clonée » : lecteurs de corpus publics, jamais Valentin ni une personnalité | Chatterbox v3 (déraille avec certains extraits), Kyutai TTS 1.6B (aussi bon, mais bibliothèque en plus), Pocket TTS français et ZONOS3 (nombres ratés), Kokoro (une seule voix, intonation plate), VoiceDesign (voix différente à chaque texte), Libra-TTS (dérivé de CustomVoice, non essayé) |
 | Calage des mots | Qwen3-ForcedAligner | Part du texte exact : aucune faute dans les sous-titres | Retranscrire la voix générée |
 | Musique, bruitages | Stable Audio 3 small (`music` et `sfx`) | Même bibliothèque que la voix, 3,5 Go, rapide | ACE Music (10,5 Go) |
 | Transcription | whisper.cpp large-v3-turbo q5 | Déjà installé, 0,6 Go | |
 | Traduction | Claude d'abord, Ollama en secours | Claude traduit mieux et il est déjà là | |
 | Capture | OBS par WebSocket intégré | Demandé ; Node a un client WebSocket natif | |
 | Stockage | Un dossier et un `projet.json` par vidéo | Lisible, versionnable, sans base de données | SQLite |
+| Montage d'un rush | Original copié (clone APFS) dans `originaux/`, fichier de travail H.264 à cadence constante et son PCM dans `medias/` | Coupes à l'image près, synchro mesurée, original jamais touché | Monter directement sur le fichier du téléphone (cadence variable, HDR, rotation) |
+| HDR vers SDR | Table `.cube` calculée dans `src/montage/couleurs.ts` | Le ffmpeg installé n'a ni zscale ni libplacebo ; correct et sans dépendance | Outil Swift AVFoundation, ffmpeg recompilé |
+| Paroles d'un rush | whisper passage par passage, puis Qwen3-ForcedAligner ; « euh » effacés retrouvés au son | Les reprises ne sont pas fusionnées, les mots sont calés pour couper | whisper seul (temps imprécis) |
+| Débruitage de la voix | MossFormer2 48 kHz, repli ffmpeg `afftdn` | Apache 2.0, sans compte, déjà pris en charge par mlx-audio | DeepFilterNet3 (gardé comme option, MIT) |
 
 **Licence à connaître** : Stable Audio 3 est sous Stability AI Community License (usage commercial soumis à un plafond de revenus). À relire avant un usage commercial important.

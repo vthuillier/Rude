@@ -27,7 +27,7 @@
 
 ## Lot 3 : retours de Valentin du 30/12/2026
 - [x] V1 Voix française native, sans accent anglais
-- [ ] V2 Modèle 3D nettement plus fin
+- [x] V2 Modèle 3D nettement plus fin
 - [x] V3 Démo : une seconde voix doit s'entendre quand on l'annonce
 - [x] M1 Importer vidéo, son et images de Valentin
 - [x] M2 Analyser : paroles, silences, hésitations, plans, visages, son, couleurs

@@ -1,7 +1,7 @@
 """Scène 3D animée. Lancé par :
     blender -b --factory-startup --python-exit-code 1 --python blender/scene.py -- <demande.json>
 
-Demande : {glb | texte | script, images, largeur, hauteur, ips, mouvement, ambiance, fond, transparent, polices, dossier}
+Demande : {glb | texte | script, images, largeur, hauteur, ips, mouvement, ambiance, fond, transparent, qualite, zone, polices, dossier}
 Écrit dossier/00001.png… (RGBA si transparent). La progression part sur stderr (préfixe « rude: »).
 
 Script libre : exécuté avec `bpy`, `mathutils`, `scene` et `infos`. Les objets qu'il crée forment le sujet, cadré et
@@ -29,34 +29,45 @@ def lineaire(hexa, alpha=1.0):
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c) + (alpha,)
 
 
-# Lumières : (couleur, puissance, azimut depuis la caméra en degrés, élévation, taille).
+# Une matière éclairée doit rendre sa propre couleur : ambiant + lumières valent environ 1 face à la caméra
+# (la puissance est donnée en part de cette exposition). Grandes sources, donc ombres douces et reflets larges.
+# Lumières : (couleur, part, azimut depuis la caméra en degrés, élévation, taille, ce qu'elle éclaire).
+# « sujet » : contre-jour qui détache le sujet sans tacher le sol.
 AMBIANCES = {
     "studio": {
-        "horizon": "#1d2430", "ciel": "#0c0f15", "sol": "#454e60", "rugosite": 0.45, "ambiant": ("#8a94a8", 0.35),
-        "lumieres": [("#fff0dd", 260, -40, 42, 1.6), ("#b9ccff", 60, 55, 15, 3.0), ("#7fa8ff", 320, 150, 40, 1.0)],
-        "texte": ("#ffc857", "#c2521c"), "lueur": 0.0,
+        "horizon": "#dcd7d0", "ciel": "#b3aea8", "sol": "#d6d1ca", "rugosite": 0.42, "ambiant": ("#fdfbf8", 0.55),
+        "lumieres": [("#fff4e6", 0.74, -38, 42, 3.4, "tout"), ("#f1f4ff", 0.20, 52, 18, 4.5, "tout"),
+                     ("#ffffff", 0.90, 152, 38, 2.4, "sujet"), ("#fff1df", 0.60, -150, 30, 2.4, "sujet")],
+        "texte": ("#23262d", "#e07a2e"), "lueur": 0.0, "eclat": 0.0,
     },
     "neon": {
-        "horizon": "#1a0b33", "ciel": "#05030d", "sol": "#0b0818", "rugosite": 0.22, "ambiant": ("#4a2a80", 0.25),
-        "lumieres": [("#ff2fa8", 200, -55, 25, 1.2), ("#18d8ff", 170, 60, 20, 1.2), ("#9a4dff", 320, 165, 35, 0.8)],
+        "horizon": "#2a1150", "ciel": "#0a0618", "sol": "#120c26", "rugosite": 0.22, "ambiant": ("#8f78d8", 0.30),
+        "lumieres": [("#ff6cc4", 0.75, -52, 28, 2.2, "tout"), ("#58e2ff", 0.65, 56, 22, 2.2, "tout"),
+                     ("#b06bff", 1.60, 162, 35, 1.6, "sujet"), ("#fff4fb", 0.25, 0, 35, 4.0, "sujet")],
         "texte": ("#35e6ff", "#c1127f"), "lueur": 1.0, "grille": "#8a2cff",
     },
     "coucher": {
-        "horizon": "#ff8a4c", "ciel": "#3b2a63", "sol": "#6b3540", "rugosite": 0.6, "ambiant": ("#a0648c", 0.45),
-        "lumieres": [("#ffa04d", 340, -65, 16, 1.0), ("#8d7bff", 70, 50, 25, 3.0), ("#ffd08a", 380, 145, 18, 0.8)],
+        "horizon": "#ff9a5e", "ciel": "#5a3f7d", "sol": "#8d5148", "rugosite": 0.6, "ambiant": ("#f0c3b0", 0.42),
+        "lumieres": [("#ffc48a", 0.75, -58, 20, 2.6, "tout"), ("#c5b4ff", 0.22, 50, 25, 4.0, "tout"),
+                     ("#ffd9a0", 2.00, 148, 20, 1.8, "sujet")],
         "texte": ("#fff0cf", "#8c2433"), "lueur": 0.0, "eclat": 0.45, "soleil": "#ffd27a",
     },
     "nuit": {
-        "horizon": "#14254a", "ciel": "#03060f", "sol": "#0e172c", "rugosite": 0.35, "ambiant": ("#3c5590", 0.35),
-        "lumieres": [("#a9c4ff", 200, -45, 50, 0.9), ("#3550a0", 50, 55, 10, 3.0), ("#6fd0ff", 340, 155, 35, 0.8)],
+        "horizon": "#1e3360", "ciel": "#050a18", "sol": "#1a2748", "rugosite": 0.35, "ambiant": ("#93a8dc", 0.34),
+        "lumieres": [("#e6edff", 0.62, -42, 45, 2.6, "tout"), ("#7f97dc", 0.20, 55, 15, 4.0, "tout"),
+                     ("#9fdcff", 1.80, 155, 35, 1.8, "sujet")],
         "texte": ("#e6efff", "#2f4b9e"), "lueur": 0.0, "eclat": 0.4, "etoiles": "#cfe0ff",
     },
     "clair": {
-        "horizon": "#e9e6e0", "ciel": "#cfd8e6", "sol": "#dcd8d0", "rugosite": 0.8, "ambiant": ("#ffffff", 0.55),
-        "lumieres": [("#fff6ea", 170, -40, 50, 2.0), ("#dfe8ff", 40, 60, 20, 3.0), ("#ffffff", 120, 150, 45, 1.5)],
+        "horizon": "#f3f0eb", "ciel": "#e6e8ec", "sol": "#ebe7e0", "rugosite": 0.7, "ambiant": ("#ffffff", 0.58),
+        "lumieres": [("#fff8ee", 0.50, -40, 50, 4.0, "tout"), ("#eef2ff", 0.18, 60, 20, 4.5, "tout"),
+                     ("#ffffff", 0.70, 150, 45, 2.6, "sujet")],
         "texte": ("#1f2a44", "#e0603a"), "lueur": 0.0, "eclat": 0.0,
     },
 }
+
+# Échantillons, moteur. « haute » : Cycles sur le GPU, reflets et ombres exacts, plusieurs secondes par image.
+QUALITES = {"rapide": ("BLENDER_EEVEE", 16), "standard": ("BLENDER_EEVEE", 64), "haute": ("CYCLES", 64)}
 
 
 def noeuds(bloc):
@@ -144,7 +155,8 @@ def melange(arbre, facteur, a, b):
 
 
 def sol(a, fond, z, rayon):
-    """Plan qui se fond dans la couleur de l'horizon : pas de bord ni de ligne dure."""
+    """Plan qui se fond dans la couleur de l'horizon : pas de bord ni de ligne dure. Même tout près, il en garde un quart :
+    sans cela, le sol s'assombrit entre le sujet et l'horizon."""
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, z - 0.002))
     plan = bpy.context.object
     m = bpy.data.materials.new("sol")
@@ -153,7 +165,7 @@ def sol(a, fond, z, rayon):
     xyz = ajouter(arbre, "ShaderNodeSeparateXYZ", i0=position)
     x, y = xyz.outputs["X"], xyz.outputs["Y"]
     distance = calcul(arbre, "SQRT", calcul(arbre, "ADD", calcul(arbre, "POWER", x, 2.0), calcul(arbre, "POWER", y, 2.0)))
-    loin = ajouter(arbre, "ShaderNodeMapRange", Value=distance, From_Min=rayon * 1.3, From_Max=rayon * 6.5)
+    loin = ajouter(arbre, "ShaderNodeMapRange", Value=distance, From_Min=rayon * 0.9, From_Max=rayon * 3.4, To_Min=0.25)
     loin.interpolation_type = "SMOOTHSTEP"
     mat = ajouter(arbre, "ShaderNodeBsdfPrincipled", Base_Color=lineaire(fond or a["sol"]), Roughness=a["rugosite"])
     surface = mat.outputs[0]
@@ -173,28 +185,29 @@ def sol(a, fond, z, rayon):
 
 
 def eclairage(scene, a, centre, rayon, sujet):
-    """Trois points, dans un porteur qui suit l'azimut de la caméra. Le contre-jour n'éclaire que le sujet :
-    sur le sol, il ferait une grosse tache."""
+    """Les lumières sont dans un porteur qui suit l'azimut de la caméra."""
     receveurs = bpy.data.collections.new("sujet")
     for o in sujet:
         receveurs.objects.link(o)
     porteur = bpy.data.objects.new("lumieres", None)
     porteur.location = centre
     scene.collection.objects.link(porteur)
-    for i, (couleur, puissance, azimut, elevation, taille) in enumerate(a["lumieres"]):
+    distance = rayon * 3.2
+    for i, (couleur, part, azimut, elevation, taille, cible) in enumerate(a["lumieres"]):
         donnees = bpy.data.lights.new(f"lumiere{i}", "AREA")
+        donnees.shape = "DISK"
         donnees.color = lineaire(couleur)[:3]
-        echelle = rayon / 1.4
-        donnees.energy = puissance * echelle ** 2
-        donnees.size = taille * echelle
-        donnees.use_shadow = i != 1
+        # Une source de P watts éclaire comme un ciel blanc de force 1 quand P = (pi x distance)^2.
+        donnees.energy = part * (math.pi * distance) ** 2
+        donnees.size = taille * rayon / 1.4
         lampe = bpy.data.objects.new(donnees.name, donnees)
         az, el = math.radians(azimut), math.radians(elevation)
-        position = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))) * rayon * 3.2
+        position = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))) * distance
         lampe.location = position
         lampe.rotation_euler = (-position).to_track_quat("-Z", "Y").to_euler()
         lampe.parent = porteur
-        if i == 2:
+        lampe.visible_camera = False
+        if cible == "sujet":
             lampe.light_linking.receiver_collection = receveurs
         scene.collection.objects.link(lampe)
     return porteur
@@ -338,6 +351,8 @@ def etat(mouvement, i, n, est_texte):
     e = {"azimut": 0.0, "recul": 1.0, "travelling": 0.0, "lacet": 0.0, "tangage": 0.0, "hauteur": 0.0}
     if mouvement == "orbite":
         e["azimut"] = math.radians(32) * onde if est_texte else 2 * math.pi * u
+    elif mouvement == "balancier":
+        e["lacet"] = math.radians(35) * onde
     elif mouvement == "tourniquet":
         e["lacet"] = 2 * math.pi * u
     elif mouvement in ("approche", "recul"):
@@ -437,6 +452,33 @@ def main():
                 q = tourne @ Vector((p.x, p.y, p.z)) + monte - centre
                 z = q.dot(avant)
                 distance = max(distance, abs(q.dot(droite)) / (tx * marge) - z, abs(q.dot(dessus)) / (ty * marge) - z)
+        if d.get("zone"):
+            # Le sujet occupe la bande verticale demandée pendant tout le plan : distance, puis décentrement de l'objectif.
+            debut, fin = d["zone"]
+            poses = [(base(e["azimut"]), mathutils.Matrix.Rotation(e["lacet"], 3, "Z"), e) for e in etats[::max(1, images // 36)] + [etats[-1]]]
+            echantillon = points[::max(1, len(points) // 900)]
+
+            def etendue(loin):
+                x, y = [], []
+                for (avant, droite, dessus), tourne, e in poses:
+                    for p in echantillon:
+                        q = tourne @ Vector((p.x, p.y, p.z)) + Vector((0, 0, e["hauteur"])) - centre
+                        z = q.dot(avant) + loin * e["recul"]
+                        x.append(abs(q.dot(droite)) / (tx * z))
+                        y.append(q.dot(dessus) / (ty * z))
+                return max(x), min(y), max(y)
+
+            proche, loin = rayon * 1.2, rayon * 200
+            for _ in range(24):
+                distance = (proche * loin) ** 0.5
+                x, y0, y1 = etendue(distance)
+                if x > marge or (y1 - y0) / 2 > fin - debut:
+                    proche = distance
+                else:
+                    loin = distance
+            distance = loin
+            _, y0, y1 = etendue(distance)
+            donnees.shift_y = ((y0 + y1) / 2 - (1 - debut - fin)) * ty / (2 * demi)
         glissement = 0.16 * distance * tx if d["mouvement"] == "travelling" else 0.0
         if glissement:
             distance *= 1.14
@@ -459,17 +501,34 @@ def main():
                 porteur_lumieres.keyframe_insert("rotation_euler", frame=image)
 
     rendu = scene.render
-    rendu.engine = "BLENDER_EEVEE"
-    scene.eevee.taa_render_samples = 16
-    scene.eevee.use_shadows = True
-    scene.eevee.shadow_ray_count = 2
-    scene.eevee.shadow_step_count = 8
+    moteur, echantillons = QUALITES[d.get("qualite") or "standard"]
+    rendu.engine = moteur
+    if moteur == "CYCLES":
+        preferences = bpy.context.preferences.addons["cycles"].preferences
+        preferences.compute_device_type = "METAL"
+        preferences.get_devices()
+        for appareil in preferences.devices:
+            appareil.use = appareil.type == "METAL"
+        scene.cycles.device = "GPU"
+        scene.cycles.samples = echantillons
+        scene.cycles.use_denoising = True
+        scene.cycles.max_bounces = 6
+        rendu.use_persistent_data = True
+    else:
+        scene.eevee.taa_render_samples = echantillons
+        scene.eevee.use_shadows = True
+        scene.eevee.shadow_ray_count = 2
+        scene.eevee.shadow_step_count = 8
+        # Reflets et occlusion ambiante : c'est elle qui assoit le sujet au sol.
+        scene.eevee.use_raytracing = echantillons > 16
+        scene.eevee.fast_gi_method = "GLOBAL_ILLUMINATION"
+        scene.eevee.fast_gi_distance = rayon
     rendu.resolution_x, rendu.resolution_y, rendu.resolution_percentage = largeur, hauteur, 100
     rendu.film_transparent = d["transparent"]
     rendu.image_settings.file_format = "PNG"
     rendu.image_settings.color_mode = "RGBA" if d["transparent"] else "RGB"
-    rendu.image_settings.color_depth = "8"
-    rendu.image_settings.compression = 15
+    rendu.image_settings.color_depth = "8" if d["transparent"] else "16"  # le dégradé du décor est tramé à l'encodage
+    rendu.image_settings.compression = 5
     # Garde les couleurs d'origine et adoucit seulement les hautes lumières.
     scene.view_settings.view_transform = "Khronos PBR Neutral"
     rendu.filepath = os.path.join(d["dossier"], "")

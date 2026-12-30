@@ -15,8 +15,8 @@ detourer(nom, { image, fichier? }): Promise<Media>
 etatAtelier(): Promise<{ ok, detail }>
 
 // src/generation/trois_d.ts
-modele3d(nom, { image, fichier?, resolution? }): Promise<Media>                // .glb
-scene3d(nom, { glb?, texte?, script?, duree, mouvement?, ambiance?, fond?, transparent?, largeur?, hauteur?, ips?, fichier? }): Promise<Media>
+modele3d(nom, { image, fichier?, resolution?, qualite?: 'haute' | 'rapide', description?, graine? }): Promise<Media>   // .glb ; donner resolution choisit « rapide »
+scene3d(nom, { glb?, texte?, script?, duree, mouvement?, ambiance?, fond?, transparent?, largeur?, hauteur?, ips?, fichier?, qualite?: 'rapide' | 'standard' | 'haute', zone?: [haut, bas] }): Promise<Media>
 
 // src/generation/son.ts
 genererVoix(nom, { texte, voix?, langue?, style?, fichier, graine? }): Promise<Media>   // la fiche contient `mots`
