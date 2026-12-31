@@ -134,12 +134,15 @@ class Modele:
         masque, _, normales, profondeur = self.trame(camera)
         with np.load(os.path.join(self.dossier, f"vue-{vue}.npz")) as d:
             image = d["image"].astype(np.float32)
+            oublis = d["oublis"] if "oublis" in d else None
         # Une marche de profondeur (cassure, pas simple pente) est un bord : la couleur y vient souvent de l'objet voisin.
         z = np.where(masque, profondeur, -9)
         marche = np.zeros_like(masque)
         for axe in (0, 1):
             marche |= np.abs(np.roll(z, 1, axe) - 2 * z + np.roll(z, -1, axe)) > 0.009
         bord = np.clip((distance_transform_edt(masque & ~marche) - 1.5) / 8, 0, 1).astype(np.float32)
+        if oublis is not None:
+            bord[oublis] = -0.02  # annule le poids : ces pixels ne sont pas peints
         return camera, image, np.where(masque, profondeur, -9).astype(np.float32), bord
 
     def couleurs(self, points, normales, vues=None):
@@ -160,7 +163,7 @@ class Modele:
             visible = p[i, 2] > devant - 0.006 - 0.012 * (1 - cos[i])
             i, xi, yi = i[visible], xi[visible], yi[visible]
             angle = np.clip((cos[i] - 0.15) / 0.65, 0, 1)
-            poids = angle ** 3 * (0.02 + lire_en(bord, xi, yi))
+            poids = angle ** 3 * np.maximum(0.02 + lire_en(bord, xi, yi), 0)
             nettete[i] = np.maximum(nettete[i], poids)
             poids = poids * self.vues[vue]["priorite"]
             poids = poids ** 1.5  # franc : une moyenne molle dédouble les détails
@@ -317,6 +320,15 @@ def couleur_attente(m):
     return max(ecart, key=ecart.get), fond
 
 
+def pas_peint(image, attente, masque):
+    """Pixels qui ont gardé la couleur d'attente : la retouche les a oubliés. Marge comprise, le bord étant mélangé."""
+    teinte = lambda c: c - c.mean(-1, keepdims=True)
+    a, t = teinte(np.array(attente, np.float32)), teinte(image)
+    force = t @ (a / np.linalg.norm(a))
+    oubli = masque & (force > 0.12) & (force > 0.85 * np.linalg.norm(t, axis=-1))
+    return binary_dilation(oubli, iterations=6) & masque
+
+
 def guide(d):
     m = Modele(d["dossier"])
     c = m.camera(d["vue"])
@@ -397,18 +409,21 @@ def ajouter(d):
     connue, sure = np.zeros_like(image), np.zeros((COTE, COTE), np.float32)
     connue[masque], sure[masque] = couleur, confiance
     recalee = accorder(recalee, connue, sure, masque)
+    oublis = pas_peint(recalee, ATTENTES[couleur_attente(m)[0]], masque)
+    manque = float(oublis.sum() / masque.sum())
     # Une retouche qui a tourné le sujet ou changé un détail se voit là où la couleur est déjà connue.
     ecarts = gaussian_filter(np.abs(recalee - connue).max(-1), 2)[sure > 0.2]
     infidele = float((ecarts > 0.18).mean()) if len(ecarts) > 0.12 * masque.sum() else 0.0
+    infidele += manque
     precedent = m.vues[d["vue"]].get("infidele")
     if precedent is not None and infidele >= precedent:
         return {"acceptee": False, "recouvrement": round(recouvrement, 3), "infidele": round(infidele, 3)}
     m.vues[d["vue"]]["infidele"] = infidele
-    np.savez(os.path.join(d["dossier"], f"vue-{d['vue']}.npz"), image=recalee.astype(np.float16))
+    np.savez(os.path.join(d["dossier"], f"vue-{d['vue']}.npz"), image=recalee.astype(np.float16), oublis=oublis)
     m.vues[d["vue"]]["prete"] = True
     m.enregistrer()
     # Au-delà du seuil, la vue sert en attendant mieux : l'appelant réessaie avec une autre graine.
-    return {"acceptee": infidele < 0.1, "recouvrement": round(recouvrement, 3), "infidele": round(infidele, 3), "recalage": round(ecart, 1)}
+    return {"acceptee": infidele < 0.1, "recouvrement": round(recouvrement, 3), "infidele": round(infidele, 3), "pasPeint": round(manque, 3), "recalage": round(ecart, 1)}
 
 
 def cuire(d):
