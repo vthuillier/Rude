@@ -11,8 +11,19 @@ import { ms, PAS, type Wav } from './commun.ts';
 
 export interface Intervalle { debut: number; fin: number }
 
-/** Phrases souvent inventées par whisper sur du bruit ou du silence. */
-const INVENTIONS = /sous-titr|amara\.org|merci d'avoir regard|abonnez-vous|thanks for watching|subtitles by/i;
+/** Formules que whisper invente sur du bruit ou du silence. */
+const FORMULES = [
+  "(?:sous-titres?|sous-titrage)(?: (?:réalisés?|faits?))?(?: (?:par|para))? la communauté d'amara\\.org",
+  "sous-titrage (?:st ?'? ?501|société radio-canada|mfp)",
+  "merci d'avoir regardé(?: (?:cette|la) vidéo)?",
+  "abonnez-vous(?: à (?:la|ma|notre) chaîne)?",
+  "thanks?(?: you)? for watching",
+  "subtitles by the amara\\.org community",
+].join('|');
+const INVENTION = new RegExp(`^(?:(?:${FORMULES})[\\s.!?…,]*)+$`, 'i');
+// Seul un passage fait en entier de ces formules tombe : une phrase qui en contient les mots est gardée.
+// « Abonnez-vous ! » isolé tombe aussi : vraiment dit, il suit d'ordinaire de près une phrase et partage son passage (voir `blocs`).
+export const estInvention = (texte: string) => INVENTION.test(texte.replaceAll('’', "'").trim());
 /** Une amorce hésitante encourage whisper à écrire les « euh » au lieu de les effacer. */
 const AMORCE: Record<string, string> = { fr: 'Euh, alors, hum… je, je vais, euh, vous dire.', en: 'Um, so, uh… I, I will, um, tell you.' };
 
@@ -104,7 +115,7 @@ export async function ecouterRush(wav: Wav, passages: Intervalle[], travail: str
     const mots = e.mots
       .map((m) => ({ texte: m.texte, debut: ms(p.debut + m.debut - marges[i]!), fin: ms(p.debut + m.fin - marges[i]!) }))
       .filter((m) => /[\p{L}\p{N}]/u.test(m.texte));
-    return INVENTIONS.test(mots.map((m) => m.texte).join(' ')) ? [] : mots;
+    return estInvention(mots.map((m) => m.texte).join(' ')) ? [] : mots;
   });
   const aCaler = textes.flatMap((mots, i) => (mots.length ? [{ i, debut: passages[i]!.debut, fin: passages[i]!.fin, texte: mots.map((m) => m.texte).join(' ') }] : []));
   if (aCaler.length) {

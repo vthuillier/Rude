@@ -130,6 +130,15 @@ Donne le tempo, les temps et l'énergie du son ; les calques `code` s'animent de
 </details>
 
 <details>
+<summary><b>Vidéos explicatives</b></summary>
+
+<br>
+
+Cartes, icônes, fenêtres, jauges et caméra qui bouge, chaque élément calé sur le mot dit. Exemple : [`exemples/infographie.mjs`](exemples/infographie.mjs). Guide : [`docs/INFOGRAPHIE.md`](docs/INFOGRAPHIE.md).
+
+</details>
+
+<details>
 <summary><b>Particules, shaders et fonds animés</b></summary>
 
 <br>

@@ -19,6 +19,7 @@ const { importer, derusher, assembler, nettoyerSon, synchroniser } = await impor
 const { ausculter } = await import('../src/montage/importer.ts');
 const { convertir } = await import('../src/montage/couleurs.ts');
 const { hesitationsDuTexte } = await import('../src/montage/texte.ts');
+const { estInvention } = await import('../src/montage/paroles.ts');
 
 // Des chemins comme ceux d'un vrai Mac : espaces, accents, apostrophe.
 const rushes = join(dossier, 'Vidéos d’été — à monter');
@@ -180,6 +181,20 @@ async function faussePrise(nom: string, mots: Mot[], duree: number, hesitations:
   return r!;
 }
 const dire = (texte: string, depart: number, pas = 0.3): Mot[] => texte.split(' ').map((t, i) => ({ texte: t, debut: +(depart + i * pas).toFixed(3), fin: +(depart + i * pas + pas - 0.06).toFixed(3) }));
+
+test('paroles : seules les formules inventées par whisper tombent, jamais une phrase qui en contient les mots', () => {
+  for (const phrase of [
+    'Monter une vidéo, c’est long. Il faut couper, illustrer, sous-titrer, et tout recommencer.',
+    'Les sous-titres suivent chaque mot.', 'Si la vidéo vous a plu, abonnez-vous à la chaîne.',
+    'Merci d’avoir regardé jusqu’ici, on passe à la suite.', 'Abonnez-vous, c’est gratuit.',
+    'Sous-titrage automatique.', 'Thanks for watching my dog while I was away.',
+  ]) assert.equal(estInvention(phrase), false, phrase);
+  for (const invention of [
+    'Sous-titres réalisés par la communauté d\'Amara.org', 'Sous-titres réalisés para la communauté d’Amara.org',
+    'Sous-titrage ST\' 501', 'Sous-titrage Société Radio-Canada', 'Merci d\'avoir regardé cette vidéo !', 'Abonnez-vous !',
+    'Thanks for watching!', 'Thank you for watching.', 'Subtitles by the Amara.org community', 'Abonnez-vous ! Abonnez-vous !',
+  ]) assert.equal(estInvention(invention), true, invention);
+});
 
 test('texte : tics, faux départs, reprises, et rien sur une phrase saine', () => {
   const mots = [

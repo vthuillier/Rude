@@ -54,4 +54,4 @@ modeles/, outils/, .cache/   lourds, hors de git
 
 `cli` dépend de tout ; `rendu`, `generation`, `langue`, `capture` et `controle` ne dépendent que de `noyau`. Exceptions : `rendu` et `generation/effet.ts` lisent les analyses de rythme par `montage/rythme.ts` ; `effet/` reprend de `rendu` les polices, `sonA` et l'alias `rude/anime`.
 
-Les modules des calques `code` importent anime.js par `rude/anime`, résolu par `src/rendu/alias.ts`. `infos.son` est calculé à chaque image depuis l'analyse et l'instant, sans état : le rendu reste reproductible. `rude rendre` ne lance jamais l'analyse ; il s'arrête avec la commande à lancer si elle manque ou si le son a changé.
+Les modules des calques `code` importent anime.js par `rude/anime`, résolu par `src/rendu/alias.ts`. `infos.son` est calculé à chaque image depuis l'analyse et l'instant, sans état : le rendu reste reproductible. Le même alias donne `rude/infographie` (`src/rendu/infographie.ts`) : cartes, icônes, fenêtres et caméra en 2,5D, guide dans `INFOGRAPHIE.md`. `rude rendre` ne lance jamais l'analyse ; il s'arrête avec la commande à lancer si elle manque ou si le son a changé.

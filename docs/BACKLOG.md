@@ -53,6 +53,29 @@
 - [x] R3 `rude articuler` : contours suivis de face en face, miettes retirées, trous rebouchés
 - [x] R4 Règle : vérifier chaque génération avant de s'en servir (`CLAUDE.md`)
 
+## Lot 6 : vidéos explicatives (31/12/2026)
+But : le style de la chaîne « Développeur Libre » : visage, cartes, icônes au rendu 3D, fenêtres, caméra qui bouge. Développé par des sous-agents Sonnet 5.6, relu et vérifié par Claude.
+- [x] E1 Kit `rude/infographie` pour les calques `code` : carte, tuile et icône, texte, fenêtre, jauge, compteur, trait
+- [x] E2 Caméra à clés avec profondeur : avancer, glisser, plonger dans un élément ; fond quadrillé en parallaxe
+- [x] E3 Entrées et sorties : flou, montée, ressort, jaillissement, cascade ; mise en avant d'une carte, voisines estompées
+- [x] E4 Caler un élément sur un mot dit, d'après la voix ou les sous-titres
+- [x] E5 Visage décalé avec panneau à côté, bandeau en bas de l'écran
+- [ ] E6 Série d'icônes d'un même style, détourées et vérifiées, à ranger dans la bibliothèque après accord de Valentin
+- [x] E7 Essai de 19 s avec voix, validé par Valentin, et `docs/INFOGRAPHIE.md`
+- [ ] E8 Essai sur un vrai rush de Valentin
+- [ ] E9 Essai : cartes vides avant leur mot (8,3 s et 15,1 s), ampoule terne, sujets un peu petits ; fond du panneau trop noir
+- [x] E10 Transcription : une phrase qui contient « sous-titrer » ou « abonnez-vous » n'est plus effacée
+
+## Lot 7 : 3D avec personnages (31/12/2026)
+Constats sur `lemon-tree` : textures peintes par IA ratées par endroits, une seule brillance par objet, flou à 12 sous-images, pas de lumière indirecte.
+- [ ] P1 Choisir le moteur des scènes à personnages : même plan de 5 s (marche, geste, caméra) dans Blender et dans Unreal, comparés sur l'image, les mouvements, le temps de calcul et le pilotage sans interface. Unreal : installation et compte Epic par Valentin
+- [x] P0 Unreal 5.9, Xcode 27.3 et cache sur le disque externe ; script Python lancé sans interface
+- [ ] P2 Mouvements capturés (marche, course, danse) reportés sur nos squelettes, pieds qui ne glissent pas
+- [ ] P3 Matières par zone : brillance et relief distincts pour le tissu, le métal, le caoutchouc
+- [ ] P4 Refuser un modèle dont trop de surface n'a jamais été vue (voiture de `lemon-tree` : 59 %)
+- [ ] P5 `rude effet` : relief des modèles allégés conservé, 32 à 48 sous-images, ombres de contact
+- [ ] P6 Refaire trois plans de `lemon-tree` (voiture, chambre, foule) et comparer
+
 ## À vérifier
 - [ ] Règle de vérification : l'éprouver sur une vraie génération de chaque type
 - [ ] `rude articuler` sur un autre personnage que le renard (autres proportions, bras écartés)

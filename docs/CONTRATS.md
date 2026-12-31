@@ -9,6 +9,10 @@ apercu(nom, temps: number[], { format?, sortie? }): Promise<{ fichier }>   // 1 
 
 // src/rendu/anime.ts, importé par `rude/anime` ; réexporte aussi tout anime.js
 animer(cibles, (tl, cibles) => void, reglages?): (t: number) => cibles     // secondes ; cibles modifiées sur place
+// src/rendu/infographie.ts, importé par `rude/infographie` ; éléments et clés : docs/INFOGRAPHIE.md
+infographie(import.meta.url, { theme?, fond?, camera?, derive?, elements }): dessiner   // clé ou type inconnu : ErreurRude dès la construction
+quand(import.meta.url, fichier, { origine? }): (terme, { n?, apres?, decalage? }?) => secondes   // fiche de voix ou sous-titres
+cascade(elements, { debut?, pas? }): Element[]
 // src/rendu/effets.ts
 creerEffets(effets, cadre): (ctx, t) => void                               // bloom, puis vignette
 // src/rendu/rythme.ts
