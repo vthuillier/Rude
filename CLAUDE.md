@@ -63,6 +63,23 @@ Ses originaux restent intacts dans `originaux/`. On peut recadrer, étalonner, c
 - **Traduire** : écris toi-même les textes (`--textes`), Ollama n'est qu'un secours. Puis `rude rendre --sous-titres soustitres/<langue>.json`.
 - **Musique** sous une voix : `role: "musique"`, `gain` autour de -8 ; elle baisse seule quand la voix parle.
 
+## Vérifier chaque génération
+
+Obligatoire après **chaque** génération ou transformation (image, détourage, modèle 3D, squelette, clip, effet, voix, musique, bruitage), avant de s'en servir ou de lancer l'étape suivante. Une commande qui finit sans erreur ne prouve rien. Deux questions : **est-ce bien ce qui était demandé ? est-ce que ça fonctionne ?**
+
+| Généré | Correspond | Fonctionne |
+|---|---|---|
+| Image, retouche, détourage | Read : sujet, style, cadrage, nombre d'éléments | Pas de mains, visages ou objets déformés, pas de texte parasite ; détourage : bords propres, rien de coupé |
+| Modèle 3D (`modele3d`, `alleger`) | `scene3d --glb … --duree 4 --mouvement tourniquet --t 0,1,2,3` puis Read, à comparer avec l'image d'origine | Le `.glb` se charge, textures présentes, ni trou, ni morceau manquant ou flottant |
+| Modèle articulé | Os au bon endroit sur la vue graduée | `scene3d --gestes … --t …` : les membres bougent sans déchirer ni étirer le maillage |
+| Clip, ralenti, scène 3D, effet | Read sur plusieurs instants (début, milieu, fin) : sujet et mouvement demandés | Durée attendue, pas d'image noire ou figée, sujet stable d'un bout à l'autre |
+| Voix | `rude analyser` : les paroles transcrites sont celles du texte | Durée plausible, ni mot avalé, ni coupure |
+| Musique, bruitage | Durée ; `rude rythme` pour le tempo d'une musique | Ni silence, ni saturation |
+
+- **Raté** : change le prompt, la graine ou l'image de départ, puis régénère sous un nouveau nom. Après trois essais ratés, arrête et explique le problème à Valentin.
+- **Pas d'étape suivante sur une base ratée** : pas de `modele3d` depuis une image non regardée, pas d'`articuler` sur un modèle non vérifié.
+- **Ce que tu ne peux pas juger** (timbre d'une voix, ambiance d'une musique) : dis-le à la livraison, n'affirme pas que c'est bon.
+
 ## Règles
 
 - `../atelier`, sa copie `atelier/` (sous-module) et les autres projets voisins : lecture seule.

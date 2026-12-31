@@ -47,7 +47,14 @@
 - [x] A7 Démo `projets/demo-effets` : galaxie, mot en particules, renard Blender sur décor réactif
 - [x] A8 `rude articuler` et `scene3d --gestes` : personnage 3D animé sur la musique (`projets/demo-renard`)
 
+## Lot 5 : réutiliser et vérifier (31/12/2026)
+- [x] R1 Bibliothèque : `rude ranger`, `bibliotheque`, `prendre`
+- [x] R2 Modèles `.glb` dans `rude effet` (`modele`), et `rude alleger` pour les afficher en nombre
+- [x] R3 `rude articuler` : contours suivis de face en face, miettes retirées, trous rebouchés
+- [x] R4 Règle : vérifier chaque génération avant de s'en servir (`CLAUDE.md`)
+
 ## À vérifier
+- [ ] Règle de vérification : l'éprouver sur une vraie génération de chaque type
 - [ ] `rude articuler` sur un autre personnage que le renard (autres proportions, bras écartés)
 - [ ] Calage sur la musique : regarder et écouter `demo-rythme` et `demo-effets` ; essayer un morceau au tempo irrégulier
 - [ ] `rude rythme` sur un son très long : mémoire proportionnelle à la durée (1,4 à 1,8 Go pour 10 min)
@@ -60,7 +67,6 @@
 
 ## Plus tard
 - [ ] Personnages : clignement des yeux et bouche calée sur la voix
-- [ ] `rude effet` : modèles .glb, si l'attente de Blender devient gênante
 - [ ] Suivi du cadre sur deux visages (`cadreVisage` ne suit que le principal ; décalage réglé à la main dans `rush-tel`)
 - [ ] 3D : gros plans plus nets, calcul plus court que 15 à 25 min
 - [ ] Verrou : servir les demandes dans leur ordre d'arrivée
