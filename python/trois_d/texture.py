@@ -23,7 +23,10 @@ from scipy.spatial import cKDTree
 
 from trame import Camera, interpoler, lire_en, tramer
 
-COTE = 1024
+# Côté des vues en mémoire. Plus fin que les images (environ 1 Mpx) : chaque recalage les relit, et y perdrait en netteté.
+COTE = 2048
+# Les réglages en pixels sont donnés pour 1024 : on les multiplie par E.
+E = COTE // 1024
 # Couleur des zones à peindre : la plus éloignée de celles du sujet, pour que la retouche ne la prenne pas pour une matière.
 ATTENTES = {"magenta": (1.0, 0.1, 0.9), "green": (0.1, 1.0, 0.2), "blue": (0.1, 0.25, 1.0)}
 
@@ -110,7 +113,7 @@ def lisser(sommets, faces, tours=8):
 
 class Modele:
     def __init__(self, dossier):
-        self.dossier = dossier
+        self.dossier, self.lues = dossier, {}
         with np.load(os.path.join(dossier, "modele.npz")) as d:
             self.sommets, self.normales, self.faces = d["sommets"], d["normales"], d["faces"]
             self.uv, self.origine, self.faces_uv = d["uv"], d["origine"], d["faces_uv"]
@@ -129,7 +132,12 @@ class Modele:
         return triangle >= 0, interpoler(self.sommets, self.faces, triangle, bary), interpoler(self.normales, self.faces, triangle, bary), profondeur
 
     def charger(self, vue):
-        """Image, profondeur et confiance (faible près des bords) d'une vue déjà acceptée."""
+        """Image, profondeur et confiance (faible près des bords) d'une vue déjà acceptée. Gardées en mémoire."""
+        if vue not in self.lues:
+            self.lues[vue] = self.lire(vue)
+        return self.lues[vue]
+
+    def lire(self, vue):
         camera = self.camera(vue)
         masque, _, normales, profondeur = self.trame(camera)
         with np.load(os.path.join(self.dossier, f"vue-{vue}.npz")) as d:
@@ -140,7 +148,7 @@ class Modele:
         marche = np.zeros_like(masque)
         for axe in (0, 1):
             marche |= np.abs(np.roll(z, 1, axe) - 2 * z + np.roll(z, -1, axe)) > 0.009
-        bord = np.clip((distance_transform_edt(masque & ~marche) - 1.5) / 8, 0, 1).astype(np.float32)
+        bord = np.clip((distance_transform_edt(masque & ~marche) / E - 1.5) / 8, 0, 1).astype(np.float32)
         if oublis is not None:
             bord[oublis] = -0.02  # annule le poids : ces pixels ne sont pas peints
         return camera, image, np.where(masque, profondeur, -9).astype(np.float32), bord
@@ -178,11 +186,29 @@ def etendre(image, masque):
     return image[tuple(proche)]
 
 
+def reduire(image):
+    """Moyenne par blocs E x E : l'image en 1024."""
+    c = COTE // E
+    return image.reshape(c, E, c, E, *image.shape[2:]).mean((1, 3), dtype=np.float32)
+
+
+def agrandir(image):
+    """De 1024 à COTE, en douceur (corrections et décalages, jamais les couleurs)."""
+    y, x = ((np.mgrid[:COTE, :COTE].astype(np.float32) + 0.5) / E - 0.5)
+    lu = [map_coordinates(c, [y, x], order=1, mode="nearest") for c in np.moveaxis(np.atleast_3d(image), -1, 0)]
+    return np.stack(lu, -1).reshape(COTE, COTE, *image.shape[2:])
+
+
+def relire(image, ou):
+    """Image lue à d'autres positions, en cubique : la lecture linéaire l'adoucit à chaque passage."""
+    return np.stack([map_coordinates(image[..., k], ou, order=3, mode="nearest") for k in range(3)], -1).clip(0, 1)
+
+
 def contour_du_modele(normales, masque, camera):
     from pose import contours
 
-    n = normales @ camera.rotation.T
-    return sum(contours(n[..., i].astype(np.float32), masque) for i in range(3)) / 3
+    n, petit = reduire(normales) @ camera.rotation.T, reduire(masque) > 0.5
+    return sum(contours(n[..., i].astype(np.float32), petit) for i in range(3)) / 3
 
 
 def recaler(image, alpha, reference, masque, force=1.0):
@@ -196,16 +222,17 @@ def recaler(image, alpha, reference, masque, force=1.0):
         d = np.clip(distance_transform_edt(m) - distance_transform_edt(~m), -24, 24) / 24
         return (0.7 * d + 0.5 * gris)[::reduit, ::reduit].astype(np.float32)
 
-    a = signature(reference, masque)
-    b = signature(contours(image.mean(-1) * alpha, alpha), alpha)
+    petit, vu = reduire(masque) > 0.5, reduire(alpha) > 0.5
+    a = signature(reference, petit)
+    b = signature(contours(reduire(image.mean(-1)) * vu, vu), vu)
     v, u = optical_flow_tvl1(a, b, attachment=8, tightness=0.45, num_warp=8)
-    u, v = (gaussian_filter(np.kron(c, np.ones((reduit, reduit))), 9) * reduit * force for c in (u, v))
+    u, v = (gaussian_filter(np.kron(c, np.ones((reduit, reduit))), 9).astype(np.float32) * reduit * force for c in (u, v))
     norme = np.hypot(u, v)
     frein = np.minimum(1, 22 / np.maximum(norme, 1e-6))
     y, x = np.mgrid[:COTE, :COTE].astype(np.float32)
-    ou = [y + v * frein, x + u * frein]
-    plein = etendre(image, binary_erosion(alpha, iterations=3))
-    return np.stack([map_coordinates(plein[..., k], ou, order=1, mode="nearest") for k in range(3)], -1), float(np.percentile(norme[masque], 90))
+    ou = [y + agrandir(v * frein) * E, x + agrandir(u * frein) * E]
+    plein = etendre(image, binary_erosion(alpha, iterations=3 * E))
+    return relire(plein, ou), float(np.percentile(norme[petit], 90))
 
 
 def boite(masque):
@@ -215,15 +242,20 @@ def boite(masque):
 
 def accorder(image, connue, confiance, masque):
     """Corrige la teinte d'une vue générée, en douceur, d'après les parties déjà connues."""
-    sur = masque & (confiance > 0.02)
+    entiere, sur = image, masque & (confiance > 0.02)
+    # La teinte varie lentement : elle se mesure en 1024, sur les seuls pixels connus.
+    part_sure = reduire(sur)
+    compte = np.maximum(part_sure, 1e-6)[..., None]
+    image, connue, confiance = reduire(image * sur[..., None]) / compte, reduire(connue * sur[..., None]) / compte, reduire(confiance * sur) / compte[..., 0]
+    sur = part_sure > 0.5
     if sur.sum() < 400:
-        return image
+        return entiere
     rapport = np.log((connue + 0.04) / (image + 0.04)).clip(-0.7, 0.7)
     poids = np.where(sur, np.minimum(confiance, 0.3), 0)
     # Les pixels très différents sont un détail déplacé, pas une dérive de teinte.
     poids = poids * np.exp(-(np.abs(rapport).max(-1) / 0.35) ** 2)
     correction = np.zeros_like(image)
-    reste = np.ones(masque.shape + (1,), np.float32)
+    reste = np.ones(sur.shape + (1,), np.float32)
     moyenne = (rapport * poids[..., None]).sum((0, 1)) / max(poids.sum(), 1e-6)
     for sigma in (14, 40, 110):
         fond = gaussian_filter(poids, sigma)[..., None]
@@ -232,7 +264,7 @@ def accorder(image, connue, confiance, masque):
         correction += local * part
         reste = reste - part
     correction += moyenne * reste
-    return np.clip((image + 0.04) * np.exp(correction) - 0.04, 0, 1)
+    return np.clip((entiere + 0.04) * np.exp(agrandir(correction)) - 0.04, 0, 1)
 
 
 # --- Étapes ---------------------------------------------------------------------------------------------------------
@@ -326,7 +358,7 @@ def pas_peint(image, attente, masque):
     a, t = teinte(np.array(attente, np.float32)), teinte(image)
     force = t @ (a / np.linalg.norm(a))
     oubli = masque & (force > 0.12) & (force > 0.85 * np.linalg.norm(t, axis=-1))
-    return binary_dilation(oubli, iterations=6) & masque
+    return binary_dilation(oubli, iterations=6 * E) & masque
 
 
 def guide(d):
@@ -348,7 +380,7 @@ def guide(d):
     attente = np.array(ATTENTES[nom], np.float32) * ombrage(normales, c)[:, None]
     image = np.full((COTE, COTE, 3), fond, np.float32)
     image[masque] = np.where(connus[:, None], couleur, attente)
-    Image.fromarray((image * 255 + 0.5).clip(0, 255).astype(np.uint8)).save(d["sortie"])
+    Image.fromarray((reduire(image) * 255 + 0.5).clip(0, 255).astype(np.uint8)).save(d["sortie"])
     return {"connu": round(float(connus.mean()), 3), "couleur": nom}
 
 
@@ -357,18 +389,18 @@ def caler(image, alpha, masque):
     qui superposent le mieux les deux silhouettes, plutôt que de faire coïncider leurs boîtes."""
     from scipy.optimize import minimize
 
-    alpha = binary_opening(alpha, iterations=2)
+    alpha = binary_opening(alpha, iterations=2 * E)
     marques, n = label(alpha)
     if not n:
         return 0.0, image, alpha
     alpha = marques == np.bincount(marques.ravel())[1:].argmax() + 1
-    pas = 4
-    petit, cible = gaussian_filter(alpha.astype(np.float32), 2)[::pas, ::pas], masque[::pas, ::pas]
+    pas = 4 * E
+    petit, cible = gaussian_filter(alpha.astype(np.float32), 2 * E)[::pas, ::pas], masque[::pas, ::pas]
     lignes, colonnes = np.mgrid[:COTE, :COTE].astype(np.float32)
     milieu = COTE / 2
 
     def position(x, y, r):
-        return [(y - milieu) * r[1] + milieu + r[3] * 100, (x - milieu) * r[0] + milieu + r[2] * 100]
+        return [(y - milieu) * r[1] + milieu + r[3] * 100 * E, (x - milieu) * r[0] + milieu + r[2] * 100 * E]
 
     def ecart(r):
         ici = position(colonnes[::pas, ::pas], lignes[::pas, ::pas], r)
@@ -377,12 +409,12 @@ def caler(image, alpha, masque):
 
     (x0, x1, y0, y1), (u0, u1, v0, v1) = boite(masque), boite(alpha)
     ex, ey = (u1 - u0) / (x1 - x0), (v1 - v0) / (y1 - y0)
-    departs = [[1, 1, 0, 0]] + [[a, b, ((u0 + u1) / 2 - milieu - ((x0 + x1) / 2 - milieu) * a) / 100, ((v0 + v1) / 2 - milieu - ((y0 + y1) / 2 - milieu) * b) / 100]
+    departs = [[1, 1, 0, 0]] + [[a, b, ((u0 + u1) / 2 - milieu - ((x0 + x1) / 2 - milieu) * a) / (100 * E), ((v0 + v1) / 2 - milieu - ((y0 + y1) / 2 - milieu) * b) / (100 * E)]
                                 for a, b in ((ex, ey), (ey, ey), (ex, ex))]
     simplexe = lambda r: np.array([r] + [np.array(r) + np.eye(4)[i] * [0.05, 0.05, 0.3, 0.3][i] for i in range(4)])
     r = min((minimize(ecart, d, method="Nelder-Mead", options={"maxfev": 160, "initial_simplex": simplexe(d)}) for d in departs), key=lambda r: r.fun).x
     ou = position(colonnes, lignes, r)
-    image = np.stack([map_coordinates(image[..., k], ou, order=1, mode="nearest") for k in range(3)], -1)
+    image = relire(image, ou)
     alpha = map_coordinates(alpha.astype(np.float32), ou, order=1) > 0.5
     return float((alpha & masque).sum() / max((alpha | masque).sum(), 1)), image, alpha
 
@@ -402,7 +434,7 @@ def ajouter(d):
     if recouvrement < 0.92:
         dire(f"vue {d['vue']} écartée : la retouche a changé la silhouette ({recouvrement:.0%})")
         return {"acceptee": False, "recouvrement": round(recouvrement, 3)}
-    alpha &= binary_dilation(masque, iterations=12)  # un détail ajouté hors du modèle ne doit pas tirer le recalage
+    alpha &= binary_dilation(masque, iterations=12 * E)  # un détail ajouté hors du modèle ne doit pas tirer le recalage
     recalee, ecart = recaler(image, alpha, contour_du_modele(normales, masque, c), masque)
     autres = [v for v, x in m.vues.items() if x["prete"] and v != d["vue"]]
     couleur, _, confiance = m.couleurs(points[masque], normales[masque], autres)
@@ -412,7 +444,7 @@ def ajouter(d):
     oublis = pas_peint(recalee, ATTENTES[couleur_attente(m)[0]], masque)
     manque = float(oublis.sum() / masque.sum())
     # Une retouche qui a tourné le sujet ou changé un détail se voit là où la couleur est déjà connue.
-    ecarts = gaussian_filter(np.abs(recalee - connue).max(-1), 2)[sure > 0.2]
+    ecarts = gaussian_filter(np.abs(recalee - connue).max(-1), 2 * E)[sure > 0.2]
     infidele = float((ecarts > 0.18).mean()) if len(ecarts) > 0.12 * masque.sum() else 0.0
     infidele += manque
     precedent = m.vues[d["vue"]].get("infidele")

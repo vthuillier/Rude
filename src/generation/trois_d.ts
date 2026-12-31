@@ -95,6 +95,9 @@ function modeleRapide(nom: string, base: string, image: string, source: string, 
   });
 }
 
+/** Part commune des silhouettes de l'image et du modèle. Les modèles réussis dépassent 0,94 ; le citronnier raté faisait 0,68. */
+const RECOUVREMENT_MIN = 0.85;
+
 /** Côtés à peindre, dans l'ordre : chacun s'appuie sur les précédents. */
 const VUES = {
   droite: 'three-quarter view from its left side', gauche: 'three-quarter view from its right side',
@@ -120,7 +123,12 @@ async function modeleFin(nom: string, base: string, image: string, d: DemandeMod
     const forme = join(dossier, 'forme.npz');
     const calcul = await avecVerrou(`forme 3D ${base}`, () =>
       python<Record<string, unknown>>('geometrie.py', dossier, { image, sortie: forme, triposg: TRIPOSG, modele, revision, graine }));
-    const maillage = await etape<Record<string, unknown>>('modèle 3D', { etape: 'preparer', image, forme });
+    const maillage = await etape<{ recouvrement: number }>('modèle 3D', { etape: 'preparer', image, forme });
+    // Image et forme ne se superposent pas : la texture serait fausse partout. Autant le dire avant 20 min de peinture.
+    if (maillage.recouvrement < RECOUVREMENT_MIN) {
+      throw new ErreurRude(`La forme 3D ne correspond pas à l’image (recouvrement ${Math.round(maillage.recouvrement * 100)} %, minimum ${RECOUVREMENT_MIN * 100} %)`,
+        'Essayez une autre --graine, ou une image plus simple : sujet entier, de face, sans détails fins ni feuillage.');
+    }
     const vues: Record<string, unknown> = {};
     for (const [vue, angle] of Object.entries(VUES)) {
       dire(`texture : vue ${vue}`);
