@@ -33,5 +33,7 @@ export function lireConfig(): Config {
 
 /** Dossier des projets vidéo. Les tests le déplacent avec RUDE_PROJETS. */
 export const dossierProjets = () => resolve(process.env.RUDE_PROJETS ?? resolve(RACINE, 'projets'));
+/** Éléments réutilisables d'un projet à l'autre. Les tests le déplacent avec RUDE_BIBLIOTHEQUE. */
+export const dossierBibliotheque = () => resolve(process.env.RUDE_BIBLIOTHEQUE ?? resolve(RACINE, 'bibliotheque'));
 export const DOSSIER_CACHE = resolve(RACINE, '.cache');
 export const DOSSIER_HF = resolve(RACINE, 'modeles/hf');

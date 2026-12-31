@@ -108,6 +108,7 @@ Les modèles de génération et le rendu tournent sur le Mac. Claude Code, lui, 
 | Étape | Commandes |
 |---|---|
 | **Préparer** | `nouveau` `importer` `analyser` `synchroniser` `nettoyer` |
+| **Réutiliser** | `bibliotheque` `ranger` `prendre` |
 | **Monter un rush** | `derusher` `assembler` `visages` `detourer-video` |
 | **Créer l'image** | `image` `retoucher` `detourer` `clip` `ralentir` |
 | **Créer en 3D** | `modele3d` `articuler` `scene3d` `effet` |

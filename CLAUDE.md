@@ -15,6 +15,11 @@ Le format de `projet.json` est décrit, champ par champ, dans `src/noyau/types.t
 
 Dans tous les cas : ce que Valentin fournit passe avant ce qui est généré. Une image générée illustre, elle ne remplace pas son visage ni sa voix.
 
+## Bibliothèque
+
+Avant de générer un personnage, un objet, un décor ou un son : `rude bibliotheque [mots]`. Regarde l'`apercu` avec Read, lis `conseils`, puis `rude prendre <projet> <élément>` le copie dans `medias/`.
+Quand Valentin valide un élément réutilisable : `rude ranger`, avec une description précise, des `--mots` en français, un aperçu bien cadré, les limites connues dans `--conseils`, et `--avec` pour l'image d'origine, le squelette ou les gestes. Une version améliorée prend un nouveau nom. Ne range pas ce qu'il n'a pas validé, et ne supprime rien sans son accord.
+
 ## Monter un rush
 
 1. **Lire.** `rude analyser`, puis lis `analyses/<média>.txt` en entier. Comprends le propos avant de couper. Regarde quelques images avec `apercu`.

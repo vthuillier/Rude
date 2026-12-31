@@ -33,6 +33,7 @@ Règle : à choix multiples, le plus simple l'emporte, avec la raison.
 | Traduction | Claude d'abord, Ollama en secours | Claude traduit mieux et il est déjà là | |
 | Capture | OBS par WebSocket intégré | Demandé ; Node a un client WebSocket natif | |
 | Stockage | Un dossier et un `projet.json` par vidéo | Lisible, versionnable, sans base de données | SQLite |
+| Bibliothèque | Un dossier par élément avec `element.json`, copié dans le projet à l'usage, hors de git | Un projet reste complet et ne change pas si l'élément évolue ; clones APFS, donc presque sans place | Lien vers un fichier commun (casse les anciens projets), base de données |
 | Montage d'un rush | Original copié (clone APFS) dans `originaux/`, fichier de travail H.264 à cadence constante et son PCM dans `medias/` | Coupes à l'image près, synchro mesurée, original jamais touché | Monter directement sur le fichier du téléphone (cadence variable, HDR, rotation) |
 | HDR vers SDR | Table `.cube` calculée dans `src/montage/couleurs.ts` | Le ffmpeg installé n'a ni zscale ni libplacebo ; correct et sans dépendance | Outil Swift AVFoundation, ffmpeg recompilé |
 | Paroles d'un rush | whisper passage par passage, puis Qwen3-ForcedAligner ; « euh » effacés retrouvés au son | Les reprises ne sont pas fusionnées, les mots sont calés pour couper | whisper seul (temps imprécis) |

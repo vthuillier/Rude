@@ -18,7 +18,7 @@ Valentin ─▶ Claude Code ─▶ rude (Node 26) ─┬─ generation/ ─▶ A
 bin/rude            lanceur
 config/rude.json    chemins, modèles, formats
 src/cli.ts          commandes ; résultat en JSON sur stdout, progression sur stderr
-src/noyau/          types, configuration, projets, validation, processus, verrou
+src/noyau/          types, configuration, projets, bibliothèque, validation, processus, verrou
 src/rendu/          moteur d'images, texte, animations, effets, mixage, encodage
 src/montage/        rushes : import, analyse, coupe, nettoyage ; rythme d'un son
 src/generation/     images, clips, 3D, voix, musique, bruitages
@@ -37,6 +37,7 @@ atelier/            sous-module Atelier : images et clips, si `../atelier` n'exi
 prototypes/         essais isolés, hors de `rude`
 test/               tests, stockage temporaire
 projets/<nom>/      projet.json, medias/, soustitres/, rendus/
+bibliotheque/<nom>/ element.json et fichiers d'un élément réutilisable, hors de git
 modeles/, outils/, .cache/   lourds, hors de git
 ```
 
@@ -47,7 +48,7 @@ modeles/, outils/, .cache/   lourds, hors de git
 3. **Un modèle lourd à la fois** : toute génération passe par `avecVerrou`, et le modèle Ollama est déchargé avant.
 4. **Mémoire constante au rendu** : les images passent une par une de Skia à ffmpeg.
 5. **Chaque média généré a sa fiche** `<fichier>.json` : prompt, graine, modèle, durée.
-6. **Tests isolés** : `RUDE_PROJETS` déplace tout le stockage vers un dossier temporaire.
+6. **Tests isolés** : `RUDE_PROJETS` et `RUDE_BIBLIOTHEQUE` déplacent les projets et la bibliothèque vers un dossier temporaire.
 
 ## Dépendances entre modules
 

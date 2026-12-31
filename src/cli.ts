@@ -58,6 +58,22 @@ const COMMANDES: Record<string, Commande> = {
     faire: async ([nom], o) => ({ dossier: projets.dossierDe(nom!), projet: projets.creerProjet(nom!, texte(o, 'titre') ?? nom!, texte(o, 'format') ?? 'short', texte(o, 'langue')) }),
   },
   projets: { usage: 'projets', aide: 'Liste les projets', args: 0, faire: async () => projets.listerProjets() },
+  bibliotheque: {
+    usage: 'bibliotheque [mots…]', aide: 'Éléments réutilisables (modèles 3D, images, sons, vidéos, code) ; avec des mots : recherche', args: 0,
+    faire: async (mots) => (await import('./noyau/bibliotheque.ts')).chercher(mots),
+  },
+  ranger: {
+    usage: 'ranger <projet> --source medias/a.glb --nom nom --description "…" [--mots a,b] [--conseils "…"] [--apercu rendus/a.png] [--avec squelette.json]…', aide: 'Copie un élément validé dans la bibliothèque ; --avec : fichiers qui l’accompagnent', args: 1,
+    options: { source: T, nom: T, description: T, mots: T, conseils: T, apercu: T, avec: { type: 'string', multiple: true } },
+    faire: async ([nom], o) => (await import('./noyau/bibliotheque.ts')).ranger(nom!, sansVide({
+      source: requis(o, 'source'), nom: requis(o, 'nom'), description: requis(o, 'description'), conseils: texte(o, 'conseils'), apercu: texte(o, 'apercu'),
+      mots: texte(o, 'mots')?.split(',').map((m) => m.trim()).filter(Boolean), avec: o.avec as string[] | undefined,
+    })),
+  },
+  prendre: {
+    usage: 'prendre <projet> <élément>', aide: 'Copie un élément de la bibliothèque dans medias/ du projet', args: 2,
+    faire: async ([nom, element]) => (await import('./noyau/bibliotheque.ts')).prendre(nom!, element!),
+  },
   verifier: {
     usage: 'verifier <projet>', aide: 'Vérifie projet.json et la présence des médias', args: 1,
     faire: async ([nom]) => {

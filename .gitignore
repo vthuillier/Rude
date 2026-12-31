@@ -15,3 +15,5 @@ projets/*/montages/
 projets/*
 !projets/demo/
 !projets/demo-*/
+# La bibliothèque aussi reste chez chacun.
+bibliotheque/

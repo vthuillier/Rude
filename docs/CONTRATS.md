@@ -21,6 +21,11 @@ genererClip(nom, { prompt, image?, secondes?, fichier, graine?, format? }): Prom
 detourer(nom, { image, fichier? }): Promise<Media>
 etatAtelier(): Promise<{ ok, detail }>
 
+// src/noyau/bibliotheque.ts ; bibliotheque/<nom>/{element.json, fichiers}, hors de git
+chercher(termes?: string[]): { nom, genre, description, mots, conseils?, joints, apercu? }[]
+ranger(projet, { source, nom, description, mots?, conseils?, apercu?, avec?: string[] }): Element & { dossier }   // ne remplace jamais
+prendre(projet, nom): Media & { joints: Record<string, string>, conseils? }   // joints : nom d'origine -> chemin dans le projet
+
 // src/generation/trois_d.ts
 modele3d(nom, { image, fichier?, resolution?, qualite?: 'haute' | 'rapide', description?, graine? }): Promise<Media>   // .glb ; donner resolution choisit « rapide »
 scene3d(nom, { glb?, texte?, script?, duree, mouvement?, ambiance?, fond?, transparent?, largeur?, hauteur?, ips?, fichier?, qualite?: 'rapide' | 'standard' | 'haute', zone?: [haut, bas], gestes?, son?, debut?, parametres?, instants?: number[] }): Promise<Media | { fichier }>   // instants : aperçu PNG ; module de gestes : docs/GESTES.md
