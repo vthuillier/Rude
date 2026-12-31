@@ -3,6 +3,7 @@ import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ErreurRude, messageDe } from './noyau/erreurs.ts';
+import { instantaner } from './noyau/historique.ts';
 import * as projets from './noyau/projet.ts';
 
 type Valeurs = Record<string, string | boolean | string[] | undefined>;
@@ -74,22 +75,47 @@ const COMMANDES: Record<string, Commande> = {
     usage: 'prendre <projet> <élément>', aide: 'Copie un élément de la bibliothèque dans medias/ du projet', args: 2,
     faire: async ([nom, element]) => (await import('./noyau/bibliotheque.ts')).prendre(nom!, element!),
   },
+  habillage: {
+    usage: 'habillage [--liste]', aide: 'Éléments prêts à poser (titres, bandeaux, compteurs, fonds…) : noms et paramètres', args: 0,
+    options: { liste: B },
+    faire: async () => (await import('./rendu/habillage.ts')).catalogue(),
+  },
   verifier: {
-    usage: 'verifier <projet>', aide: 'Vérifie projet.json et la présence des médias', args: 1,
+    usage: 'verifier <projet>', aide: 'Vérifie projet.json et les médias ; « conseils » : ce qui se verrait de travers au rendu', args: 1,
     faire: async ([nom]) => {
-      const { existsSync } = await import('node:fs');
-      const p = projets.lireProjet(nom!);
-      const sources = [
-        ...p.calques.flatMap((c) => ('source' in c ? [[c.id, c.source]] : c.type === 'code' ? [[c.id, c.module]] : [])),
-        ...p.sons.map((s) => [s.id, s.source]),
-        ...(p.sousTitres ? [['sousTitres', p.sousTitres.fichier]] : []),
-      ] as [string, string][];
-      const manquants = sources.filter(([, s]) => !existsSync(projets.cheminMedia(nom!, s))).map(([id, s]) => `${id} : ${s}`);
-      if (manquants.length) throw new ErreurRude(`Médias manquants :\n- ${manquants.join('\n- ')}`);
-      const { lireRythme } = await import('./montage/rythme.ts');
-      for (const c of p.calques) if (c.type === 'code' && c.son) lireRythme(nom!, p.sons.find((s) => s.id === c.son)!.source);
-      return { ok: true, duree: projets.dureeProjet(p), calques: p.calques.length, sons: p.sons.length };
+      instantaner(projets.dossierDe(nom!));
+      return (await import('./controle/verifier.ts')).verifier(nom!);
     },
+  },
+  regarder: {
+    usage: 'regarder <fichier vidéo | projet> [--source medias/a.mov] [--nombre 12] [--de 3 --a 8] [--t 1,2,3] [--coupes]', aide: 'Planche d’une vidéo existante (rush, clip, dernier rendu) ; --coupes : avant et après chaque changement de plan', args: 1,
+    options: { source: T, nombre: T, de: T, a: T, t: T, coupes: B, sortie: T },
+    faire: async ([quoi], o) => (await import('./controle/regarder.ts')).regarder(quoi!, sansVide({
+      source: texte(o, 'source'), nombre: nombre(o, 'nombre'), de: nombre(o, 'de'), a: nombre(o, 'a'), t: texte(o, 't')?.split(',').map(Number), coupes: o.coupes === true ? true : undefined, sortie: texte(o, 'sortie'),
+    })),
+  },
+  chronologie: {
+    usage: 'chronologie <projet>', aide: 'La ligne de temps en image (rendus/<projet>-chronologie.png) et en texte', args: 1,
+    faire: async ([nom]) => (await import('./noyau/chronologie.ts')).chronologie(nom!),
+  },
+  historique: {
+    usage: 'historique <projet>', aide: 'Versions gardées de projet.json, avec ce qui a changé', args: 1,
+    faire: async ([nom]) => (await import('./noyau/historique.ts')).historique(projets.dossierDe(nom!)),
+  },
+  revenir: {
+    usage: 'revenir <projet> --version n', aide: 'Restaure une version de projet.json (l’actuelle est gardée)', args: 1,
+    options: { version: T },
+    faire: async ([nom], o) => (await import('./noyau/historique.ts')).revenir(projets.dossierDe(nom!), nombreRequis(o, 'version')),
+  },
+  decaler: {
+    usage: 'decaler <projet> --a-partir 12.5 --de 1.2 [--groupe prefixe_]', aide: 'Insère (ou retire, --de=-1.2) du temps : déplace calques et sons qui commencent après un instant', args: 1,
+    options: { 'a-partir': T, de: T, groupe: T },
+    faire: async ([nom], o) => (await import('./noyau/chronologie.ts')).decaler(nom!, sansVide({ aPartir: nombreRequis(o, 'a-partir'), de: nombreRequis(o, 'de'), groupe: texte(o, 'groupe') })),
+  },
+  dupliquer: {
+    usage: 'dupliquer <projet> --vers <nouveau> [--format youtube]', aide: 'Copie un projet pour une variante', args: 1,
+    options: { vers: T, format: T },
+    faire: async ([nom], o) => (await import('./noyau/chronologie.ts')).dupliquer(nom!, sansVide({ vers: requis(o, 'vers'), format: texte(o, 'format') })),
   },
   image: {
     usage: 'image <projet> --prompt "…" --fichier nom [--format …] [--qualite standard|photo-rapide|photo] [--graine n]', aide: 'Génère une image (prompt en anglais conseillé)', args: 1,
@@ -170,12 +196,12 @@ const COMMANDES: Record<string, Commande> = {
     },
   },
   effet: {
-    usage: 'effet <projet> --script effet.mjs --duree 4 [--transparent] [--son <id de piste> --debut 3.5] [--parametres \'{"mot":"OK"}\'] [--fichier nom] [--t 0,1,2]', aide: 'Particules, shaders et fonds animés avec three.js ; --t : aperçu de ces instants', args: 1,
-    options: { script: T, duree: T, transparent: B, son: T, debut: T, parametres: T, fichier: T, largeur: T, hauteur: T, ips: T, t: T },
+    usage: 'effet <projet> --script effet.mjs --duree 4 [--transparent] [--son <id de piste> --debut 3.5] [--parametres \'{"mot":"OK"}\'] [--fichier nom] [--echantillons 32] [--t 0,1,2]', aide: 'Particules, shaders et fonds animés avec three.js ; --echantillons : flou de mouvement ; --t : aperçu de ces instants', args: 1,
+    options: { script: T, duree: T, transparent: B, son: T, debut: T, parametres: T, fichier: T, largeur: T, hauteur: T, ips: T, t: T, echantillons: T },
     faire: async ([nom], o) => (await import('./generation/effet.ts')).effet(nom!, sansVide({
       script: requis(o, 'script'), duree: nombreRequis(o, 'duree'), transparent: o.transparent === true ? true : undefined, son: texte(o, 'son'), debut: nombre(o, 'debut'),
       parametres: parametresDe(o), fichier: texte(o, 'fichier'), largeur: nombre(o, 'largeur'), hauteur: nombre(o, 'hauteur'), ips: nombre(o, 'ips'),
-      instants: texte(o, 't')?.split(',').map(Number),
+      instants: texte(o, 't')?.split(',').map(Number), echantillons: nombre(o, 'echantillons'),
     })),
   },
   voix: {
@@ -198,6 +224,31 @@ const COMMANDES: Record<string, Commande> = {
     options: { prompt: T, duree: T, fichier: T, graine: T },
     faire: async ([nom], o) => (await import('./generation/son.ts')).genererBruitage(nom!, sansVide({ prompt: requis(o, 'prompt'), duree: nombreRequis(o, 'duree'), fichier: requis(o, 'fichier'), graine: nombre(o, 'graine') })),
   },
+  sfx: {
+    usage: 'sfx <projet> --type whoosh [--duree 0.6] [--intensite 0.6] [--graine n] [--fichier nom] | sfx --liste', aide: 'Bruitage de montage par synthèse, instantané ; --liste montre les types', args: 0,
+    options: { type: T, duree: T, intensite: T, graine: T, fichier: T, liste: B },
+    faire: async ([nom], o) => {
+      const s = await import('./generation/sfx.ts');
+      if (o.liste) return s.SFX;
+      if (!nom) throw new ErreurRude('Projet manquant');
+      return s.sfx(nom, sansVide({ type: requis(o, 'type'), duree: nombre(o, 'duree'), intensite: nombre(o, 'intensite'), graine: nombre(o, 'graine'), fichier: texte(o, 'fichier') }));
+    },
+  },
+  ponctuer: {
+    usage: 'ponctuer <projet> [--type whoosh] [--gain -14] [--remplacer]', aide: 'Cale sur chaque entrée animée un bruitage qui lui va (pistes sfx_…) ; --type : le même genre partout ; --remplacer les refait', args: 1,
+    options: { type: T, gain: T, remplacer: B },
+    faire: async ([nom], o) => (await import('./generation/sfx.ts')).ponctuer(nom!, sansVide({ type: texte(o, 'type'), gain: nombre(o, 'gain'), remplacer: o.remplacer === true })),
+  },
+  ondes: {
+    usage: 'ondes <projet> --source medias/a.wav [--de 0 --a 10]', aide: 'Image de la forme d’onde graduée, avec les mots et les temps connus : pour voir où couper', args: 1,
+    options: { source: T, de: T, a: T },
+    faire: async ([nom], o) => (await import('./montage/ondes.ts')).ondes(nom!, sansVide({ source: requis(o, 'source'), de: nombre(o, 'de'), a: nombre(o, 'a') })),
+  },
+  mesurer: {
+    usage: 'mesurer <projet> --source medias/a.wav', aide: 'Volume, crête, plage, bruit de fond et silences d’un son, avec un conseil par problème', args: 1,
+    options: { source: T },
+    faire: async ([nom], o) => (await import('./montage/ondes.ts')).mesurer(nom!, { source: requis(o, 'source') }),
+  },
   importer: {
     usage: 'importer <projet> <fichier…>', aide: 'Importe vidéos, sons ou photos (les originaux ne sont jamais modifiés)', args: 2,
     faire: async ([nom, ...fichiers]) => (await import('./montage/index.ts')).importer(nom!, fichiers),
@@ -213,9 +264,9 @@ const COMMANDES: Record<string, Commande> = {
     faire: async ([nom], o) => (await import('./montage/index.ts')).derusher(nom!, sansVide({ source: requis(o, 'source'), rythme: texte(o, 'rythme') as 'naturel' | 'serre' | undefined })),
   },
   assembler: {
-    usage: 'assembler <projet> --plan montages/rush.json [--debut 0] [--zooms] [--suivre-visage] [--remplacer]', aide: 'Pose le plan de coupe dans projet.json', args: 1,
-    options: { plan: T, debut: T, zooms: B, 'suivre-visage': B, remplacer: B },
-    faire: async ([nom], o) => (await import('./montage/index.ts')).assembler(nom!, sansVide({ plan: requis(o, 'plan'), debut: nombre(o, 'debut'), zooms: o.zooms === true, suivreVisage: o['suivre-visage'] === true, remplacer: o.remplacer === true })),
+    usage: 'assembler <projet> --plan montages/rush.json [--debut 0] [--zooms] [--suivre-visage] [--transitions fondu:0.2] [--remplacer]', aide: 'Pose le plan de coupe dans projet.json', args: 1,
+    options: { plan: T, debut: T, zooms: B, 'suivre-visage': B, transitions: T, remplacer: B },
+    faire: async ([nom], o) => (await import('./montage/index.ts')).assembler(nom!, sansVide({ plan: requis(o, 'plan'), debut: nombre(o, 'debut'), zooms: o.zooms === true, suivreVisage: o['suivre-visage'] === true, transitions: texte(o, 'transitions'), remplacer: o.remplacer === true })),
   },
   nettoyer: {
     usage: 'nettoyer <projet> --source medias/rush.mov [--force leger|fort] [--fichier nom]', aide: 'Débruite et met en valeur la voix, sans toucher à l’image', args: 1,
@@ -232,13 +283,44 @@ const COMMANDES: Record<string, Commande> = {
     options: { son: T },
     faire: async ([nom], o) => (await import('./montage/rythme.ts')).analyserRythme(nom!, requis(o, 'son')),
   },
+  reperer: {
+    usage: 'reperer <projet> --source medias/rush.mov [--nombre 20] [--duree 2]', aide: 'Meilleurs moments d’un rush sans paroles : analyses/<média>.moments.json et une planche à regarder', args: 1,
+    options: { source: T, nombre: T, duree: T },
+    faire: async ([nom], o) => (await import('./montage/reperer.ts')).reperer(nom!, sansVide({ source: requis(o, 'source'), nombre: nombre(o, 'nombre'), duree: nombre(o, 'duree') })),
+  },
+  'monter-musique': {
+    usage: 'monter-musique <projet> --musique medias/m.wav --source medias/rush.mov [--source …] [--duree 30] [--rythme calme|normal|nerveux] [--depart 8] [--remplacer]', aide: 'Montage complet calé sur la musique, avec les meilleurs moments', args: 1,
+    options: { musique: T, source: { type: 'string', multiple: true }, duree: T, rythme: T, depart: T, remplacer: B },
+    faire: async ([nom], o) => (await import('./montage/monter-musique.ts')).monterMusique(nom!, sansVide({
+      musique: requis(o, 'musique'), sources: (o.source as string[] | undefined) ?? [], duree: nombre(o, 'duree'),
+      rythme: texte(o, 'rythme') as 'calme' | undefined, depart: nombre(o, 'depart'), remplacer: o.remplacer === true,
+    })),
+  },
+  stabiliser: {
+    usage: 'stabiliser <projet> --source medias/a.mov [--force leger|fort] [--fichier nom]', aide: 'Stabilise une vidéo (léger recadrage, son conservé) ; mesure le gain', args: 1,
+    options: { source: T, force: T, fichier: T },
+    faire: async ([nom], o) => (await import('./montage/stabiliser.ts')).stabiliser(nom!, sansVide({ source: requis(o, 'source'), force: texte(o, 'force') as 'leger' | undefined, fichier: texte(o, 'fichier') })),
+  },
+  ameliorer: {
+    usage: 'ameliorer <projet> --source medias/a.mov [--bruit leger|fort] [--nettete] [--ips 60] [--fichier nom]', aide: 'Débruite, rend plus net, change la cadence, sans IA', args: 1,
+    options: { source: T, bruit: T, nettete: B, ips: T, fichier: T },
+    faire: async ([nom], o) => (await import('./montage/ameliorer.ts')).ameliorer(nom!, sansVide({ source: requis(o, 'source'), bruit: texte(o, 'bruit') as 'leger' | undefined, nettete: o.nettete === true, ips: nombre(o, 'ips'), fichier: texte(o, 'fichier') })),
+  },
+  accelerer: {
+    usage: 'accelerer <projet> --source medias/a.mov --cles "0:1,3:1,4:0.4,6:0.4,7:1" [--son etirer|couper] [--fichier nom]', aide: 'Vitesse variable à transitions douces (temps de la source : vitesse)', args: 1,
+    options: { source: T, cles: T, son: T, fichier: T },
+    faire: async ([nom], o) => (await import('./montage/ameliorer.ts')).accelerer(nom!, sansVide({ source: requis(o, 'source'), cles: requis(o, 'cles'), son: texte(o, 'son') as 'etirer' | undefined, fichier: texte(o, 'fichier') })),
+  },
   soustitrer: {
     usage: 'soustitrer <projet> [--source medias/a.mp4] [--langue fr|auto]', aide: 'Sous-titres depuis les voix du projet, ou transcription d’un fichier', args: 1,
     options: { source: T, langue: T, fichier: T },
     faire: async ([nom], o) => {
       const l = await import('./langue/index.ts');
       const source = texte(o, 'source');
-      return source ? l.transcrire(nom!, sansVide({ source, langue: texte(o, 'langue'), fichier: texte(o, 'fichier') })) : l.sousTitrerProjet(nom!);
+      const r = await (source ? l.transcrire(nom!, sansVide({ source, langue: texte(o, 'langue'), fichier: texte(o, 'fichier') })) : l.sousTitrerProjet(nom!));
+      // Un résumé : tous les mots calés noieraient la réponse, ils sont dans le fichier.
+      const { segments, ...reste } = r;
+      return { ...reste, segments: segments.length, duree: segments.at(-1)?.fin ?? 0, debut: segments.slice(0, 3).map((s) => s.texte) };
     },
   },
   traduire: {
@@ -251,32 +333,94 @@ const COMMANDES: Record<string, Commande> = {
     },
   },
   exporter: {
-    usage: 'exporter <projet> --source soustitres/fr.json --format srt|vtt', aide: 'Exporte des sous-titres', args: 1,
+    usage: 'exporter <projet> --source soustitres/fr.json --format srt|vtt|ass|txt', aide: 'Exporte des sous-titres ; ass : karaoké au mot, txt : texte suivi', args: 1,
     options: { source: T, format: T },
     faire: async ([nom], o) => {
-      const format = requis(o, 'format');
-      if (format !== 'srt' && format !== 'vtt') throw new ErreurRude('--format : srt ou vtt');
-      return (await import('./langue/index.ts')).exporter(nom!, { source: requis(o, 'source'), format });
+      const l = await import('./langue/index.ts');
+      const format = requis(o, 'format') as (typeof l.FORMATS)[number];
+      if (!l.FORMATS.includes(format)) throw new ErreurRude(`--format : ${l.FORMATS.join(', ')}`);
+      return l.exporter(nom!, { source: requis(o, 'source'), format });
     },
   },
+  'importer-sous-titres': {
+    usage: 'importer-sous-titres <projet> --fichier x.srt|x.vtt [--langue fr]', aide: 'Reprend des sous-titres SRT ou VTT dans soustitres/<langue>.json', args: 1,
+    options: { fichier: T, langue: T },
+    faire: async ([nom], o) => (await import('./langue/index.ts')).importerSousTitres(nom!, sansVide({ fichier: requis(o, 'fichier'), langue: texte(o, 'langue') })),
+  },
+  corriger: {
+    usage: 'corriger <projet> --source soustitres/fr.json [--remplacer "clode=Claude"]… [--decaler 0.2]', aide: 'Corrige des mots des sous-titres ou décale tout ; l’ancienne version est gardée', args: 1,
+    options: { source: T, remplacer: { type: 'string', multiple: true }, decaler: T },
+    faire: async ([nom], o) => (await import('./langue/index.ts')).corriger(nom!, sansVide({ source: requis(o, 'source'), remplacer: o.remplacer as string[] | undefined, decaler: nombre(o, 'decaler') })),
+  },
+  chapitres: {
+    usage: 'chapitres <projet> --titres chapitres.json [--source soustitres/fr.json]', aide: 'Chapitres YouTube depuis [{ "t" ou "mot", "titre" }]', args: 1,
+    options: { titres: T, source: T },
+    faire: async ([nom], o) => (await import('./langue/index.ts')).chapitres(nom!, sansVide({ titres: requis(o, 'titres'), source: texte(o, 'source') })),
+  },
+  relire: {
+    usage: 'relire <projet> [--source soustitres/fr.json]', aide: 'Contrôle des sous-titres : vitesse, durée, chevauchements, trous, mots inconnus de la voix', args: 1,
+    options: { source: T },
+    faire: async ([nom], o) => (await import('./langue/index.ts')).relire(nom!, sansVide({ source: texte(o, 'source') })),
+  },
   apercu: {
-    usage: 'apercu <projet> --t 1.5 | --t 0,2,4,6 [--format …]', aide: 'Image à un instant, ou planche de plusieurs instants, à regarder avant le rendu', args: 1,
-    options: { t: T, format: T, sortie: T },
+    usage: 'apercu <projet> --t 1.5 | --t 0,2,4,6 | --auto 12 [--format …]', aide: 'Image à un instant, ou planche de plusieurs instants, à regarder avant le rendu ; --auto : un instant par plan', args: 1,
+    options: { t: T, auto: T, format: T, sortie: T },
     faire: async ([nom], o) => {
-      const temps = requis(o, 't').split(',').map(Number);
+      const r = await import('./rendu/index.ts');
+      const auto = nombre(o, 'auto');
+      const temps = auto === undefined ? requis(o, 't').split(',').map(Number) : r.instantsAuto(projets.lireProjet(nom!), auto);
       if (temps.some((t) => !Number.isFinite(t) || t < 0)) throw new ErreurRude('--t : secondes séparées par des virgules');
-      return (await import('./rendu/index.ts')).apercu(nom!, temps, sansVide({ format: texte(o, 'format'), sortie: texte(o, 'sortie') }));
+      instantaner(projets.dossierDe(nom!));
+      return r.apercu(nom!, temps,sansVide({ format: texte(o, 'format'), sortie: texte(o, 'sortie') }));
     },
   },
   rendre: {
-    usage: 'rendre <projet> [--brouillon] [--format youtube] [--de 3 --a 8] [--sous-titres soustitres/en.json] [--sortie …]', aide: 'Produit le MP4 puis le contrôle', args: 1,
-    options: { brouillon: B, format: T, de: T, a: T, 'sous-titres': T, sortie: T },
+    usage: 'rendre <projet> [--brouillon | --qualite brouillon|standard|haute|archive] [--codec h264|hevc|prores] [--transparent] [--format youtube] [--de 3 --a 8] [--sous-titres soustitres/en.json] [--sortie …]', aide: 'Produit le MP4 (ou le .mov ProRes) puis le contrôle ; --transparent : ProRes 4444, fond non peint', args: 1,
+    options: { brouillon: B, qualite: T, codec: T, transparent: B, format: T, de: T, a: T, 'sous-titres': T, sortie: T },
     faire: async ([nom], o) => {
-      const r = await (await import('./rendu/index.ts')).rendre(nom!, sansVide({ brouillon: o.brouillon === true ? true : undefined, format: texte(o, 'format'), de: nombre(o, 'de'), a: nombre(o, 'a'), sousTitres: texte(o, 'sous-titres'), sortie: texte(o, 'sortie') }));
+      const r2 = await import('./rendu/index.ts');
+      const qualite = texte(o, 'qualite') as (typeof r2.QUALITES)[number] | undefined, codec = texte(o, 'codec') as (typeof r2.CODECS)[number] | undefined;
+      if (qualite && !r2.QUALITES.includes(qualite)) throw new ErreurRude(`--qualite : ${r2.QUALITES.join(', ')}`);
+      if (codec && !r2.CODECS.includes(codec)) throw new ErreurRude(`--codec : ${r2.CODECS.join(', ')}`);
+      if (qualite && o.brouillon === true && qualite !== 'brouillon') throw new ErreurRude('--brouillon ou --qualite, pas les deux');
+      const transparent = o.transparent === true;
+      if (transparent && codec && codec !== 'prores') throw new ErreurRude('--transparent demande ProRes : retirez --codec');
+      instantaner(projets.dossierDe(nom!));
+      const r = await r2.rendre(nom!,sansVide({ brouillon: o.brouillon === true || qualite === 'brouillon' ? true : undefined, qualite, codec, transparent: transparent || undefined, format: texte(o, 'format'), de: nombre(o, 'de'), a: nombre(o, 'a'), sousTitres: texte(o, 'sous-titres'), sortie: texte(o, 'sortie') }));
       const p = projets.lireProjet(nom!);
-      const controle = await (await import('./controle/controle.ts')).controler(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: p.sons.length > 0 });
+      const controle = await (await import('./rendu/exporter.ts')).controlerRendu(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: p.sons.length > 0, extrait: o.a !== undefined }, { transparent });
       return { ...r, controle };
     },
+  },
+  decliner: {
+    usage: 'decliner <projet> --formats short,youtube,carre [--brouillon]', aide: 'Un MP4 par format, contrôlés, avec une planche des cadrages et les calques qui sortent', args: 1,
+    options: { formats: T, brouillon: B },
+    faire: async ([nom], o) => {
+      instantaner(projets.dossierDe(nom!));
+      const formats = requis(o, 'formats').split(',').map((f) => f.trim()).filter(Boolean);
+      return (await import('./rendu/exporter.ts')).decliner(nom!, formats, { brouillon: o.brouillon === true });
+    },
+  },
+  vignette: {
+    usage: 'vignette <projet> (--t 3.2 | --t auto | --source medias/a.png) [--texte "Un *mot* fort"] [--style choc|bandeau|epure] [--format youtube|short] [--place gauche|droite|haut|bas] [--sortie …]', aide: 'Miniature JPEG sous 2 Mo, texte à côté du visage ; --t auto : planche des images les plus nettes', args: 1,
+    options: { t: T, texte: T, style: T, format: T, source: T, place: T, sortie: T },
+    faire: async ([nom], o) => (await import('./rendu/exporter.ts')).vignette(nom!, sansVide({
+      t: texte(o, 't') === 'auto' ? 'auto' as const : nombre(o, 't'), texte: texte(o, 'texte'), style: texte(o, 'style'), format: texte(o, 'format'), source: texte(o, 'source'), place: texte(o, 'place'), sortie: texte(o, 'sortie'),
+    })),
+  },
+  gif: {
+    usage: 'gif <projet> --de 2 --a 5 [--largeur 480] [--format gif|webp|webm|mp4] [--ips 15] [--sortie …]', aide: 'Extrait du montage en GIF (ou WebP, WebM, MP4 léger)', args: 1,
+    options: { de: T, a: T, largeur: T, format: T, ips: T, sortie: T },
+    faire: async ([nom], o) => (await import('./rendu/exporter.ts')).gif(nom!, sansVide({
+      de: nombreRequis(o, 'de'), a: nombreRequis(o, 'a'), largeur: nombre(o, 'largeur'), format: texte(o, 'format'), ips: nombre(o, 'ips'), sortie: texte(o, 'sortie'),
+    })),
+  },
+  extraire: {
+    usage: 'extraire <projet> --source medias/a.mov (--image --t 3 | --son | --de 2 --a 5)', aide: 'Image fixe, piste son ou morceau (coupe exacte) vers medias/', args: 1,
+    options: { source: T, image: B, son: B, t: T, de: T, a: T },
+    faire: async ([nom], o) => (await import('./rendu/exporter.ts')).extraire(nom!, sansVide({
+      source: requis(o, 'source'), image: o.image === true ? true : undefined, son: o.son === true ? true : undefined, t: nombre(o, 't'), de: nombre(o, 'de'), a: nombre(o, 'a'),
+    })),
   },
   controler: {
     usage: 'controler <fichier.mp4>', aide: 'Contrôle qualité d’une vidéo', args: 1,
@@ -304,6 +448,18 @@ function aide(): string {
   return `Rude : studio vidéo local piloté par Claude Code\n\n${lignes.join('\n')}\n`;
 }
 
+/** `--de -1.2` : parseArgs y verrait une option. La valeur négative est collée à la sienne : `--de=-1.2`. */
+function collerNegatifs(args: string[], options: ParseArgsOptionsConfig): string[] {
+  const rendu: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === '--') return [...rendu, ...args.slice(i)];
+    const attend = a.startsWith('--') && options[a.slice(2)]?.type === 'string';
+    rendu.push(attend && /^-\.?\d/.test(args[i + 1] ?? '') ? `${a}=${args[++i]}` : a);
+  }
+  return rendu;
+}
+
 async function principal(argv: string[]): Promise<void> {
   const [nom, ...reste] = argv;
   if (!nom || nom === 'aide' || nom === '--help' || nom === '-h') return void process.stdout.write(aide());
@@ -311,7 +467,7 @@ async function principal(argv: string[]): Promise<void> {
   if (!commande) throw new ErreurRude(`Commande inconnue : ${nom}`, 'rude aide');
   let lus;
   try {
-    lus = parseArgs({ args: reste, options: commande.options ?? {}, allowPositionals: true });
+    lus = parseArgs({ args: collerNegatifs(reste, commande.options ?? {}), options: commande.options ?? {}, allowPositionals: true });
   } catch (e) {
     throw new ErreurRude(messageDe(e), `rude ${commande.usage}`);
   }

@@ -104,3 +104,9 @@ export function enveloppe(wav: Wav): Float32Array {
   }
   return rendu;
 }
+
+/** Image d'un média de travail : mêmes réglages qu'à l'importation, pour des coupes et des recherches rapides. */
+export const encodageVideo = (ips: number) => [
+  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-g', String(Math.max(1, Math.round(ips / 2))), '-pix_fmt', 'yuv420p',
+  '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-movflags', '+faststart',
+];

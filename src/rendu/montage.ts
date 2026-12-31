@@ -11,6 +11,7 @@ import './alias.ts'; // `rude/anime` pour les modules des calques `code`
 import type { Calque, CalqueCode, CalqueVideo, PisteSon, Projet, SousTitres } from '../noyau/types.ts';
 import type { Dessin } from './calques.ts';
 import { creerLut, type Lut } from './etalonnage.ts';
+import { PREFIXE, preparerHabillage } from './habillage.ts';
 import { chargerPolices } from './polices.ts';
 import { sonA } from './rythme.ts';
 import type { SourceVideo } from './video.ts';
@@ -101,6 +102,29 @@ export async function charger(nom: string, options: { format?: string | undefine
     erreurs.push(`${qui} : fichier introuvable : ${chemin}`);
     return null;
   };
+  // Un fichier cité par plusieurs calques n'est ouvert qu'une fois.
+  const memo = <T>(lire: (chemin: string) => Promise<T>) => {
+    const vus = new Map<string, Promise<T>>();
+    return (chemin: string) => vus.get(chemin) ?? vus.set(chemin, lire(chemin)).get(chemin)!;
+  };
+  const sonder = memo(sonderSource);
+  const ouvrir = memo(async (chemin) => void (await loadImage(chemin)));
+  const luts = new Map<string, Lut | null>();
+  // Les lectures partent d'avance, six au plus à la fois ; la vérification qui suit garde son ordre et ses messages.
+  type Lecture = { lire: (chemin: string) => Promise<unknown>; source: string };
+  const avance = [
+    ...projet.calques.flatMap((c): Lecture[] => (c.type === 'video' ? [{ lire: sonder, source: c.source }] : c.type === 'image' ? [{ lire: ouvrir, source: c.source }] : [])),
+    ...projet.sons.map((s) => ({ lire: sonder, source: s.source })),
+  ].values();
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (const { lire, source } of avance) {
+      // Un échec est redit à sa place par la vérification.
+      try {
+        const chemin = cheminMedia(nom, source);
+        if (statSync(chemin).isFile()) await lire(chemin);
+      } catch { /* voir plus bas */ }
+    }
+  }));
   const essayer = async (qui: string, chemin: string, action: () => Promise<void>) => {
     try { await action(); } catch (e) { erreurs.push(`${qui} : ${chemin} inutilisable : ${messageDe(e)}`); }
   };
@@ -116,18 +140,21 @@ export async function charger(nom: string, options: { format?: string | undefine
       const cube = e.lut ? trouver(qui, e.lut) : null;
       if (e.lut && !cube) continue;
       await essayer(qui, cube ?? chemin, async () => {
-        const lut = creerLut(e, cube);
+        const cle = JSON.stringify([e, cube]);
+        let lut = luts.get(cle);
+        if (lut === undefined) luts.set(cle, (lut = creerLut(e, cube)));
         if (lut) montage.luts.set(c, lut);
       });
     }
     await essayer(qui, chemin, async () => {
-      if (c.type === 'image') await loadImage(chemin);
+      if (c.type === 'image') await ouvrir(chemin);
       else if (c.type === 'video') {
-        const s = await sonderSource(chemin);
+        const s = await sonder(chemin);
         if (!s.video) throw new Error('aucune piste vidéo');
         // Certains conteneurs ne donnent pas de durée : la fin se voit alors au décodage.
         montage.videos.set(c, { ...s, duree: s.duree || Infinity });
-      } else {
+      } else if (c.module.startsWith(PREFIXE)) montage.dessins.set(c, await preparerHabillage(nom, c.module, c.parametres, !!c.son));
+      else {
         const module = (await import(`${pathToFileURL(chemin).href}?v=${statSync(chemin).mtimeMs}`)) as { dessiner?: unknown };
         if (typeof module.dessiner !== 'function') throw new Error('le module doit exporter une fonction « dessiner(ctx, infos) »');
         montage.dessins.set(c, module.dessiner as Dessin);
@@ -143,7 +170,7 @@ export async function charger(nom: string, options: { format?: string | undefine
     const chemin = trouver(qui, s.source);
     if (!chemin) continue;
     await essayer(qui, chemin, async () => {
-      const infos = await sonderSource(chemin);
+      const infos = await sonder(chemin);
       if (!infos.audio) throw new Error('aucune piste audio');
       montage.sons.set(s, { fichier: chemin, duree: infos.duree || Infinity });
     });

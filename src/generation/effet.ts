@@ -19,6 +19,8 @@ export interface DemandeEffet {
   debut?: number;
   parametres?: Record<string, unknown>;
   largeur?: number; hauteur?: number; ips?: number;
+  /** Sous-images moyennées par image, pour un flou de mouvement : 1 (défaut, sans flou) à 64 ; 32 à 48 pour la version finale. */
+  echantillons?: number;
   fichier?: string;
   /** Aperçu de ces instants dans rendus/, au lieu de la vidéo. */
   instants?: number[];
@@ -30,6 +32,7 @@ export interface DemandeMoteur {
   largeur: number; hauteur: number; ips: number; images: number; transparent: boolean;
   parametres: Record<string, unknown>;
   son?: Ecoute;
+  echantillons?: number;
   instants?: number[];
 }
 export interface ResultatMoteur { gpu: string; /** Toutes les images sont identiques. */ figee: boolean }
@@ -45,6 +48,8 @@ export function preparerEffet(nom: string, d: DemandeEffet): Omit<DemandeMoteur,
     if (!Number.isInteger(v) || v < 16 || v > 4096 || v % 2) throw new ErreurRude(`${cle} invalide : ${v}`, 'Entier pair de 16 à 4096.');
   }
   if (!Number.isInteger(ips) || ips < 1 || ips > 120) throw new ErreurRude(`ips invalide : ${ips}`, 'Entier de 1 à 120.');
+  const { echantillons = 1 } = d;
+  if (!Number.isInteger(echantillons) || echantillons < 1 || echantillons > 64) throw new ErreurRude(`Échantillons invalides : ${echantillons}`, 'Entier de 1 à 64.');
   const son = ecouter(nom, d.son, d.debut);
   if (d.instants && (!d.instants.length || d.instants.some((t) => !Number.isFinite(t) || t < 0 || t > d.duree))) throw new ErreurRude('Instants invalides', `Secondes de 0 à ${d.duree}, séparées par des virgules.`);
   const script = cheminMedia(nom, d.script);
@@ -53,6 +58,7 @@ export function preparerEffet(nom: string, d: DemandeEffet): Omit<DemandeMoteur,
     script, racine: dossierDe(nom), largeur, hauteur, ips, images: Math.max(1, Math.round(d.duree * ips)),
     transparent: d.transparent ?? false, parametres: d.parametres ?? {},
     ...(son ? { son } : {}),
+    ...(echantillons > 1 ? { echantillons } : {}),
     ...(d.instants ? { instants: d.instants } : {}),
   };
 }

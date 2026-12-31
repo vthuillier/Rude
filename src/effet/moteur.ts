@@ -26,6 +26,7 @@ const THREE = await import('three/webgpu');
 const TSL = await import('three/tsl');
 const { clone: cloner } = await import('three/addons/utils/SkeletonUtils.js');
 const { bloom: halo } = await import('three/addons/tsl/display/BloomNode.js');
+const { creerOmbres } = await import('./ombres.ts');
 
 const gpu = await adaptateur();
 const renderer = new THREE.WebGPURenderer({ canvas: fauxCanevas(largeur, hauteur), alpha: true });
@@ -127,6 +128,7 @@ const additif = <M extends InstanceType<typeof THREE.Material>>(matiere: M): M =
 });
 
 chargerPolices();
+const ombres = creerOmbres(THREE, TSL, renderer);
 const temps = TSL.uniform(0);
 const attaques = d.son?.rythme.attaques.map((a) => a.t) ?? [];
 const sonDe = (t: number): InfosSon | undefined => (d.son ? sonA(d.son.rythme, attaques, d.son.piste, d.son.debut + t) : undefined);
@@ -135,7 +137,7 @@ const module = (await import(pathToFileURL(d.script).href)) as { creer?: (contex
 if (typeof module.creer !== 'function') throw new Error('le module doit exporter une fonction « creer(contexte) »');
 const e = (await module.creer({
   largeur, hauteur, ips, images, duree: images / ips, transparent, parametres: d.parametres, temps, renderer, sonA: sonDe, pointsDuTexte, additif,
-  toile: versTexture,
+  toile: versTexture, ombreContact: ombres.ombreContact,
   modele: async (source: string) => cloner(await lireModele(source)),
   image: async (source: string) => {
     const i = await loadImage(d.racine + '/' + source);
@@ -167,17 +169,54 @@ if (transparent) {
 }
 const cible = new THREE.RenderTarget(largeur, hauteur);
 
+/** Flou de mouvement : les sous-images sont moyennées en lumière linéaire, couleurs pondérées par leur opacité. */
+function accumulateur(n: number) {
+  const somme = new THREE.RenderTarget(largeur, hauteur, { type: THREE.FloatType, depthBuffer: false });
+  const moyenne = new THREE.RenderTarget(largeur, hauteur, { depthBuffer: false });
+  const une: any = TSL.texture(cible.texture);
+  const ajouter = new THREE.MeshBasicNodeMaterial({
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  ajouter.fragmentNode = vec4((TSL.sRGBTransferEOTF(une.rgb) as any).mul(une.a), une.a).div(n);
+  const tout: any = TSL.texture(somme.texture);
+  const rendu = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, transparent: true });
+  rendu.fragmentNode = vec4(TSL.sRGBTransferOETF(tout.rgb.div(max(tout.a, float(1e-6)))) as any, tout.a);
+  const [plus, fin] = [new THREE.QuadMesh(ajouter), new THREE.QuadMesh(rendu)];
+  return {
+    ajouter(j: number) {
+      renderer.setRenderTarget(somme);
+      if (!j) renderer.clear();
+      renderer.autoClear = false;
+      plus.render(renderer);
+      renderer.autoClear = true;
+    },
+    finir() {
+      renderer.setRenderTarget(moyenne);
+      fin.render(renderer);
+      return moyenne;
+    },
+  };
+}
+const N = d.echantillons ?? 1;
+const flou = N > 1 ? accumulateur(N) : undefined;
+
 async function rendre(i: number): Promise<Buffer> {
-  // Hors boucle d'animation, three ne change jamais « d'image » : la passe de scène resterait celle du premier rendu.
-  // Partie interne de three, à revoir à chaque mise à jour ; le contrôle d'image figée la surveille.
-  (renderer as any)._nodes.nodeFrame.update();
-  const t = i / ips;
-  temps.value = t;
-  const son = sonDe(t);
-  e.poser?.({ t, p: images > 1 ? i / (images - 1) : 0, image: i, ...(son ? { son } : {}) });
-  renderer.setRenderTarget(cible);
-  chaine.render();
-  const lu = (await renderer.readRenderTargetPixelsAsync(cible, 0, 0, largeur, hauteur)) as Uint8Array;
+  for (let j = 0; j < N; j++) {
+    // Hors boucle d'animation, three ne change jamais « d'image » : la passe de scène resterait celle du premier rendu.
+    // Partie interne de three, à revoir à chaque mise à jour ; le contrôle d'image figée la surveille.
+    (renderer as any)._nodes.nodeFrame.update();
+    // Obturateur à 180° : les sous-images couvrent la première moitié de la durée de l'image.
+    const t = (i + (N > 1 ? (j + 0.5) / N / 2 : 0)) / ips;
+    temps.value = t;
+    const son = sonDe(t);
+    e.poser?.({ t, p: images > 1 ? (t * ips) / (images - 1) : 0, image: i, ...(son ? { son } : {}) });
+    ombres.peindre(e.scene!);
+    renderer.setRenderTarget(cible);
+    chaine.render();
+    flou?.ajouter(j);
+  }
+  const lu = (await renderer.readRenderTargetPixelsAsync(flou ? flou.finir() : cible, 0, 0, largeur, hauteur)) as Uint8Array;
   if (pannes.length) throw new Error(`three.js : ${[...new Set(pannes)].join('\n').slice(0, 1500)}`);
   // WebGPU aligne les lignes sur 256 octets.
   const ligne = largeur * 4, pas = Math.ceil(ligne / 256) * 256;

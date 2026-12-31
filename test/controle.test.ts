@@ -15,7 +15,8 @@ const { ffmpeg } = await import('../src/noyau/processus.ts');
 
 const ATTENDU = { duree: 8, largeur: 640, hauteur: 360, ips: 30, sonAttendu: true };
 // Sinusoïde dont la crête vaut 1/8 : -14 dB donne environ -18 LUFS, +4 dB donne le niveau visé.
-const son = (filtre = 'volume=4dB', duree = 8) => `sine=frequency=1000:sample_rate=48000:duration=${duree},${filtre}`;
+// Le fondu de fin évite le « son coupé net », que le contrôle signale.
+const son = (filtre = 'volume=4dB', duree = 8) => `sine=frequency=1000:sample_rate=48000:duration=${duree},${filtre},afade=t=out:st=${duree - 0.3}:d=0.3`;
 
 async function video(nom: string, o: { image?: string; audio?: string; taille?: string; rapide?: boolean } = {}) {
   const fichier = join(dossier, `${nom}.mp4`);

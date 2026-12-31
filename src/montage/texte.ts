@@ -96,3 +96,31 @@ export function hesitationsDuTexte(mots: Mot[]): Hesitation[] {
   });
   return rendues.sort((x, y) => x.debut - y.debut);
 }
+
+export interface EcartsTexte { manquants: string[]; ajoutes: string[]; changes: { voulu: string; entendu: string }[] }
+
+/** Le texte voulu face à ce qui est entendu, mot à mot, sans tenir compte de la ponctuation, de la casse ni des accents. */
+export function ecartsTexte(voulu: string, entendu: string): EcartsTexte {
+  const mots = (t: string) => t.normalize('NFC').match(/[\p{L}\p{N}]+/gu) ?? [];
+  const nu = (m: string) => m.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('œ', 'oe').replaceAll('æ', 'ae');
+  const a = mots(voulu), b = mots(entendu), x = a.map(nu), y = b.map(nu);
+  // Plus longue suite commune : ce qui reste entre deux mots retrouvés est un écart.
+  const reste = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) reste[i]![j] = x[i] === y[j] ? reste[i + 1]![j + 1]! + 1 : Math.max(reste[i + 1]![j]!, reste[i]![j + 1]!);
+  const rendu: EcartsTexte = { manquants: [], ajoutes: [], changes: [] };
+  const perdus: string[] = [], venus: string[] = [];
+  const vider = () => {
+    const n = Math.min(perdus.length, venus.length);
+    for (let k = 0; k < n; k++) rendu.changes.push({ voulu: perdus[k]!, entendu: venus[k]! });
+    rendu.manquants.push(...perdus.slice(n));
+    rendu.ajoutes.push(...venus.slice(n));
+    perdus.length = venus.length = 0;
+  };
+  for (let i = 0, j = 0; i < a.length || j < b.length;) {
+    if (i < a.length && j < b.length && x[i] === y[j]) { vider(); i++; j++; }
+    else if (j >= b.length || (i < a.length && reste[i + 1]![j]! >= reste[i]![j + 1]!)) perdus.push(a[i++]!);
+    else venus.push(b[j++]!);
+  }
+  vider();
+  return rendu;
+}

@@ -10,6 +10,10 @@ export interface Style {
   couleur: string;
   contour?: { couleur: string; px: number } | undefined;
   ombre?: { couleur: string; flou: number; dx: number; dy: number } | undefined;
+  lueur?: { couleur: string; flou: number } | undefined;
+  espacement?: number | undefined;
+  /** Remplace `couleur` ; les points sont comptés depuis le centre du bloc de texte. */
+  degrade?: { x0: number; y0: number; x1: number; y1: number; couleurs: string[] } | undefined;
 }
 
 const mesureur = createCanvas(8, 8).getContext('2d');
@@ -18,6 +22,7 @@ export const lettresDe = (texte: string) => Array.from(graphemes.segment(texte),
 
 export function largeurDe(texte: string, style: Style): number {
   mesureur.font = fonte(style.graisse, style.px, style.police);
+  mesureur.letterSpacing = `${style.espacement ?? 0}px`;
   return mesureur.measureText(texte).width;
 }
 
@@ -44,11 +49,12 @@ export function couper(texte: string, style: Style, largeurMax: number): string[
 }
 
 /** Deux couches : tous les contours passent sous tous les remplissages, même entre lettres voisines. */
-export interface Lutin { dessous: Canvas | null; dessus: Canvas; dx: number; dy: number }
+export interface Lutin { lueur?: Canvas; dessous: Canvas | null; dessus: Canvas; dx: number; dy: number }
 
-export function lutin(texte: string, style: Style, couleur = style.couleur): Lutin {
-  const { px, contour, ombre } = style;
-  const marge = Math.ceil((contour?.px ?? 0) + (ombre ? ombre.flou * 1.5 + Math.max(Math.abs(ombre.dx), Math.abs(ombre.dy)) : 0) + px * 0.3);
+/** `couleur` absente : celle du style, ou son dégradé vu depuis `origine` (début de la ligne de base dans le bloc). */
+export function lutin(texte: string, style: Style, couleur?: string, origine = { x: 0, y: 0 }): Lutin {
+  const { px, contour, ombre, lueur } = style;
+  const marge = Math.ceil((contour?.px ?? 0) + Math.max(ombre ? ombre.flou * 1.5 + Math.max(Math.abs(ombre.dx), Math.abs(ombre.dy)) : 0, (lueur?.flou ?? 0) * 1.5) + px * 0.3);
   const montee = Math.ceil(px * 1.15);
   const l = Math.ceil(largeurDe(texte, style)) + 2 * marge;
   const h = montee + Math.ceil(px * 0.45) + 2 * marge;
@@ -58,6 +64,7 @@ export function lutin(texte: string, style: Style, couleur = style.couleur): Lut
     x.font = fonte(style.graisse, px, style.police);
     x.textBaseline = 'alphabetic';
     x.lineJoin = 'round';
+    x.letterSpacing = `${style.espacement ?? 0}px`;
     return { c, x };
   };
   const ombrer = (x: SKRSContext2D) => {
@@ -78,13 +85,30 @@ export function lutin(texte: string, style: Style, couleur = style.couleur): Lut
   }
   const { c, x } = preparer();
   if (!dessous) ombrer(x);
-  x.fillStyle = couleur;
+  const d = couleur === undefined ? style.degrade : undefined;
+  if (d) {
+    const ex = marge - origine.x, ey = marge + montee - origine.y;
+    const g = x.createLinearGradient(d.x0 + ex, d.y0 + ey, d.x1 + ex, d.y1 + ey);
+    d.couleurs.forEach((teinte, i) => g.addColorStop(i / (d.couleurs.length - 1), teinte));
+    x.fillStyle = g;
+  } else x.fillStyle = couleur ?? style.couleur;
   x.fillText(texte, marge, marge + montee);
   // dx, dy : du coin du lutin au début de la ligne de base.
-  return { dessous, dessus: c, dx: -marge, dy: -marge - montee };
+  const pose: Lutin = { dessous, dessus: c, dx: -marge, dy: -marge - montee };
+  if (lueur) {
+    const halo = preparer();
+    halo.x.shadowColor = lueur.couleur;
+    halo.x.shadowBlur = lueur.flou;
+    halo.x.fillStyle = lueur.couleur;
+    // Deux passes : une seule donne un halo à peine visible.
+    halo.x.fillText(texte, marge, marge + montee);
+    halo.x.fillText(texte, marge, marge + montee);
+    pose.lueur = halo.c;
+  }
+  return pose;
 }
 
-export function poser(ctx: SKRSContext2D, l: Lutin, couche: 'dessous' | 'dessus', x: number, y: number): void {
+export function poser(ctx: SKRSContext2D, l: Lutin, couche: 'lueur' | 'dessous' | 'dessus', x: number, y: number): void {
   const image = l[couche];
   if (image) ctx.drawImage(image, x + l.dx, y + l.dy);
 }

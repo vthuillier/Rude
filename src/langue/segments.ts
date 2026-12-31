@@ -9,7 +9,7 @@ const SILENCE = 0.5;
 const FIN_DE_PHRASE = /[.!?…]["»”')\]]*$/;
 const PONCTUATION = /[.!?…,;:—–]["»”')\]]*$/;
 /** Petits mots qu'il vaut mieux ne pas laisser en bout de ligne. */
-const ACCROCHES = /^(le|la|les|un|une|des|du|de|à|au|aux|et|ou|en|ce|ces|son|sa|ses|que|qui|the|a|an|of|to|and)$/i;
+export const ACCROCHES = /^(le|la|les|un|une|des|du|de|à|au|aux|et|ou|en|ce|ces|son|sa|ses|que|qui|the|a|an|of|to|and)$/i;
 
 const texteDe = (mots: Mot[]) => mots.map((m) => m.texte).join(' ');
 export const segmentDe = (mots: Mot[]): Segment => ({ texte: texteDe(mots), debut: mots[0]!.debut, fin: mots.at(-1)!.fin, mots });
@@ -76,3 +76,6 @@ export function repartir(texte: string, debut: number, fin: number): Segment {
     }),
   };
 }
+
+/** Un fichier écrit à la main ou traduit ailleurs peut n'avoir que des phrases : mêmes mots estimés que partout. */
+export const avecMots = (segments: Segment[]): Segment[] => segments.map((s) => (s.mots?.length ? s : { ...s, mots: repartir(s.texte, s.debut, s.fin).mots }));

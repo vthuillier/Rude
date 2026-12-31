@@ -63,7 +63,7 @@ export interface DemandeModele {
   graine?: number;
 }
 
-export async function modele3d(nom: string, d: DemandeModele): Promise<Media> {
+export async function modele3d(nom: string, d: DemandeModele): Promise<Media & { avertissements?: string[] }> {
   const resolution = d.resolution ?? 256;
   if (!Number.isInteger(resolution) || resolution < 64 || resolution > 320) throw new ErreurRude(`Résolution invalide : ${resolution}`, 'Entier de 64 à 320 (256 par défaut).');
   const qualite = d.qualite ?? (d.resolution === undefined ? 'haute' : 'rapide');
@@ -98,6 +98,15 @@ function modeleRapide(nom: string, base: string, image: string, source: string, 
 /** Part commune des silhouettes de l'image et du modèle. Les modèles réussis dépassent 0,94 ; le citronnier raté faisait 0,68. */
 const RECOUVREMENT_MIN = 0.85;
 
+/** Part de la surface qu'aucune vue n'a montrée. Les modèles réussis vont de 0,14 à 0,32 ; la voiture ratée de lemon-tree faisait 0,59. */
+const JAMAIS_VU_MAX = 0.4;
+
+export function avertissementsCuisson(jamaisVu: number): string[] {
+  if (!(jamaisVu > JAMAIS_VU_MAX)) return [];
+  return [`${Math.round(jamaisVu * 100)} % de la surface n’a été vue par aucune vue (au-delà de ${JAMAIS_VU_MAX * 100} %) : ces zones sont devinées, avec des taches probables. `
+    + 'Regardez le modèle en entier (scene3d --mouvement tourniquet) avant de vous en servir ; sinon refaites-le avec une autre --graine ou une image plus simple.'];
+}
+
 /** Côtés à peindre, dans l'ordre : chacun s'appuie sur les précédents. */
 const VUES = {
   droite: 'three-quarter view from its left side', gauche: 'three-quarter view from its right side',
@@ -111,7 +120,7 @@ const promptVue = (angle: string, couleur: string, description?: string) =>
   + 'Keep the exact same shape, outline, size, position, camera angle and flat uniform background as image 1, without any cast shadow, and keep the painted areas unchanged. '
   + 'Soft even lighting, clean sharp result, no text. Do not add any part outside the outline: what image 2 shows but this angle hides stays hidden.';
 
-async function modeleFin(nom: string, base: string, image: string, d: DemandeModele, dossier: string): Promise<Media> {
+async function modeleFin(nom: string, base: string, image: string, d: DemandeModele, dossier: string): Promise<Media & { avertissements?: string[] }> {
   const debut = Date.now();
   const { trois_d_fin: modele, trois_d_fin_revision: revision } = lireConfig().modeles;
   const graine = d.graine ?? 42;
@@ -147,12 +156,16 @@ async function modeleFin(nom: string, base: string, image: string, d: DemandeMod
       }
     }
     const { chemin, relatif } = nouveauMedia(nom, base, 'glb');
-    const texture = await etape<Record<string, unknown>>('texture', { etape: 'cuire', sortie: chemin });
+    const texture = await etape<{ jamaisVu: number }>('texture', { etape: 'cuire', sortie: chemin });
+    const avertissements = avertissementsCuisson(texture.jamaisVu);
+    for (const a of avertissements) dire(a);
+    const signales = avertissements.length ? { avertissements } : {};
     ecrireFiche(chemin, {
       fichier: relatif, outil: modele, cree: new Date().toISOString(), graine,
       demande: { image: d.image, qualite: 'haute', description: d.description, forme: calcul, maillage, vues, cuisson: texture, secondesDeCalcul: Math.round((Date.now() - debut) / 1000) },
+      ...signales,
     });
-    return { source: relatif, chemin };
+    return { source: relatif, chemin, ...signales };
   } finally {
     if (process.env.RUDE_GARDER_VUES) cpSync(dossier, process.env.RUDE_GARDER_VUES, { recursive: true });
     for (const f of provisoires) rmSync(f, { force: true });

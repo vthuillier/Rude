@@ -149,6 +149,50 @@ export function appliquerLut(lut: Lut, pixels: Uint8ClampedArray): void {
   }
 }
 
+/**
+ * La même table, en nombres entiers, pour un cadre entier et opaque à chaque image : deux fois plus rapide
+ * que `appliquerLut`, à un niveau près. Rend la fonction qui corrige les pixels sur place.
+ */
+export function lutRapide({ taille, valeurs }: Lut): (pixels: Uint8ClampedArray) => void {
+  const n = taille - 1;
+  // Rouge et bleu partagent un mot de 32 bits : une somme pondérée les calcule ensemble, sans débordement.
+  const rb = new Int32Array(taille ** 3), vert = new Int32Array(taille ** 3);
+  for (let i = 0; i < rb.length; i++) {
+    rb[i] = Math.round(valeurs[3 * i]! * 255) | (Math.round(valeurs[3 * i + 2]! * 255) << 16);
+    vert[i] = Math.round(valeurs[3 * i + 1]! * 255);
+  }
+  // Pour chacune des 256 valeurs d'un canal : la case de la table et la position dans la case (0 à 256).
+  const caseDe = new Int32Array(256), ecart = new Int32Array(256);
+  for (let v = 0; v < 256; v++) {
+    const p = (v / 255) * n;
+    caseDe[v] = Math.min(n - 1, p | 0);
+    ecart[v] = Math.round((p - caseDe[v]!) * 256);
+  }
+  const R = 1, G = taille, B = G * taille, D = R + G + B;
+  return (pixels) => {
+    // Un mot par pixel (rouge en poids faible : les machines visées sont petit-boutistes).
+    const mots = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length / 4);
+    for (let i = 0; i < mots.length; i++) {
+      const m = mots[i]!;
+      const r = m & 255, g = (m >>> 8) & 255, b = (m >>> 16) & 255;
+      const dr = ecart[r]!, dg = ecart[g]!, db = ecart[b]!;
+      const o = caseDe[r]! * R + caseDe[g]! * G + caseDe[b]! * B;
+      let a: number, c: number, p: number, q: number, s: number;
+      if (dr > dg) {
+        if (dg > db) { a = R; c = R + G; p = dr; q = dg; s = db; }
+        else if (dr > db) { a = R; c = R + B; p = dr; q = db; s = dg; }
+        else { a = B; c = R + B; p = db; q = dr; s = dg; }
+      } else if (db > dg) { a = B; c = G + B; p = db; q = dg; s = dr; }
+      else if (db > dr) { a = G; c = G + B; p = dg; q = db; s = dr; }
+      else { a = G; c = R + G; p = dg; q = dr; s = db; }
+      const w0 = 256 - p, w1 = p - q, w2 = q - s;
+      const x = (Math.imul(w0, rb[o]!) + Math.imul(w1, rb[o + a]!) + Math.imul(w2, rb[o + c]!) + Math.imul(s, rb[o + D]!) + 0x800080) | 0;
+      const y = (Math.imul(w0, vert[o]!) + Math.imul(w1, vert[o + a]!) + Math.imul(w2, vert[o + c]!) + Math.imul(s, vert[o + D]!) + 128) | 0;
+      mots[i] = (m & 0xff000000) | ((x >>> 8) & 0xff00ff) | (y & 0xff00);
+    }
+  };
+}
+
 /** Assombrit les bords de la boîte centrée sur l'origine, sans toucher aux zones transparentes. */
 export function vignetter(ctx: SKRSContext2D, l: number, h: number, force: number): void {
   ctx.save();

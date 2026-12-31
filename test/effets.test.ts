@@ -102,7 +102,7 @@ test('effets : validation stricte', () => {
   const p = (effets: unknown) => erreursDe({ version: 1, nom: 'a', titre: 'a', langue: 'fr', format: { largeur: 320, hauteur: 568, ips: 30 }, calques: [], sons: [], effets });
   assert.deepEqual(p({ bloom: { force: [{ t: 0, v: 2, courbe: 'douce' }], seuil: 0.5, rayon: 0.1 }, vignette: 1 }), []);
   assert.deepEqual(p({ bloom: {} }), []);
-  for (const faux of [{ bloom: { force: 3 } }, { bloom: { seuil: 2 } }, { bloom: { rayon: 30 } }, { bloom: { intensite: 1 } }, { bloom: true }, { vignette: 2 }, { vignette: [] }, { vignette: [{ t: 0, v: 2 }] }, { grain: 1 }]) {
+  for (const faux of [{ bloom: { force: 3 } }, { bloom: { seuil: 2 } }, { bloom: { rayon: 30 } }, { bloom: { intensite: 1 } }, { bloom: true }, { vignette: 2 }, { vignette: [] }, { vignette: [{ t: 0, v: 2 }] }, { pluie: 1 }]) {
     assert.equal(p(faux).length, 1, JSON.stringify(faux));
   }
 });

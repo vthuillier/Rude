@@ -10,12 +10,13 @@ const EPS = 5e-4;
  * `tour` compte les reprises d'une piste en boucle.
  */
 export function instantSource(piste: PisteSon, dureeSource: number, t: number): { s: number; tour: number } | null {
-  const depart = piste.depart ?? 0;
+  const depart = piste.depart ?? 0, vitesse = piste.vitesse ?? 1;
   const longueur = dureeSource - depart;
-  const duree = piste.duree ?? (piste.boucle ? Infinity : longueur);
+  const duree = piste.duree ?? (piste.boucle ? Infinity : longueur / vitesse);
   const u = t - piste.debut;
   if (longueur <= 0 || u < -EPS || u >= duree - EPS) return null;
-  const ecoule = Math.max(0, u);
+  // Secondes de la source parcourues.
+  const ecoule = Math.max(0, u) * vitesse;
   if (!piste.boucle) return ecoule < longueur ? { s: depart + ecoule, tour: 0 } : null;
   const tour = Math.floor((ecoule + EPS) / longueur);
   return { s: depart + Math.max(0, ecoule - tour * longueur), tour };
@@ -57,11 +58,11 @@ export function sonA(rythme: Rythme, attaques: number[], piste: PisteSon, t: num
   if (!position) return { volume: 0, graves: 0, mediums: 0, aigus: 0, depuisTemps: Infinity, depuisAttaque: Infinity, tempo: 0 };
   const { volume, graves, mediums, aigus } = rythme.enveloppes;
   const a = (v: number[]) => interpoler(v, rythme.cadence, position.s);
-  const depart = piste.depart ?? 0;
+  const depart = piste.depart ?? 0, vitesse = piste.vitesse ?? 1;
   return {
     volume: a(volume), graves: a(graves), mediums: a(mediums), aigus: a(aigus),
-    depuisTemps: depuis(rythme.temps, depart, rythme.duree, position),
-    depuisAttaque: depuis(attaques, depart, rythme.duree, position),
-    tempo: rythme.tempo,
+    depuisTemps: depuis(rythme.temps, depart, rythme.duree, position) / vitesse,
+    depuisAttaque: depuis(attaques, depart, rythme.duree, position) / vitesse,
+    tempo: rythme.tempo * vitesse,
   };
 }

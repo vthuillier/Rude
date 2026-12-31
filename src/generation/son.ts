@@ -95,20 +95,48 @@ async function executer(demande: Record<string, unknown>): Promise<Resultat> {
   return r;
 }
 
+/**
+ * Un modèle peut rendre du silence, ou se taire bien avant la durée demandée, sans le dire. `finUtile` : fin de la
+ * dernière demi-seconde à moins de 10 dB du niveau médian (les queues et les éclats isolés n'en sont pas).
+ */
+export async function controlerSon(chemin: string, tache: 'musique' | 'bruitage', demandee: number): Promise<{ finUtile?: number; avertissements?: string[] }> {
+  const { sortie } = await lancer('ffmpeg', ['-v', 'error', '-i', chemin, '-ac', '1', '-ar', '8000', '-f', 'f32le', 'pipe:1']);
+  const x = new Float32Array(sortie.buffer.slice(sortie.byteOffset, sortie.byteOffset + sortie.length));
+  if (!x.some((v) => Math.abs(v) > 0.001)) {
+    throw new ErreurRude(`${tache === 'musique' ? 'La musique générée' : 'Le bruitage généré'} est entièrement muet : rien à poser`, 'Relancer avec un autre prompt ou une autre --graine.');
+  }
+  if (tache !== 'musique') return {};
+  // Puissance par dixième de seconde.
+  const p = Array.from({ length: Math.ceil(x.length / 800) }, (_, i) => x.subarray(i * 800, (i + 1) * 800).reduce((s, v) => s + v * v, 0) / 800);
+  const seuil = [...p].sort((a, b) => a - b)[p.length >> 1]! / 10;
+  let fin = p.length;
+  while (fin > 5 && p.slice(fin - 5, fin).reduce((s, v) => s + v, 0) / 5 < seuil) fin--;
+  const finUtile = Math.round(Math.min(fin / 10, x.length / 8000) * 10) / 10;
+  if (finUtile >= demandee - 1) return { finUtile };
+  return {
+    finUtile,
+    avertissements: [`la musique se tait vers ${finUtile} s pour ${demandee} s demandées : en demander une plus longue puis couper la piste par "duree" avec un "fonduSortie", ou la mettre en "boucle" avec "duree"`],
+  };
+}
+
 /** Génère sous le verrou, puis écrit la fiche. Un échec ne laisse pas de son à moitié écrit. */
 async function produire(
   nom: string, tache: string, fichier: string, demande: Record<string, unknown>,
   fiche: Pick<Fiche, 'graine' | 'demande' | 'texte' | 'langue'>,
-): Promise<Media> {
+): Promise<Media & { finUtile?: number; avertissements?: string[] }> {
   lireProjet(nom);
   return avecVerrou(`${tache} (${nom})`, async () => {
     // Le nom est choisi sous le verrou : deux générations ne visent jamais le même fichier.
     const { chemin, relatif } = nouveauMedia(nom, fichier.replace(/\.wav$/i, ''), 'wav');
     dire(`${tache} : ${relatif}`);
-    let r: Resultat;
-    try { r = await executer({ ...demande, tache, sortie: chemin }); } catch (e) { rmSync(chemin, { force: true }); throw e; }
-    ecrireFiche(chemin, { fichier: relatif, outil: tache, cree: new Date().toISOString(), duree: r.duree, ...fiche, ...(r.mots ? { mots: r.mots } : {}) });
-    return { source: relatif, chemin, duree: r.duree };
+    let r: Resultat, controle: Awaited<ReturnType<typeof controlerSon>> = {};
+    try {
+      r = await executer({ ...demande, tache, sortie: chemin });
+      if (tache === 'musique' || tache === 'bruitage') controle = await controlerSon(chemin, tache, Number(demande.duree));
+    } catch (e) { rmSync(chemin, { force: true }); throw e; }
+    for (const a of controle.avertissements ?? []) dire(a);
+    ecrireFiche(chemin, { fichier: relatif, outil: tache, cree: new Date().toISOString(), duree: r.duree, ...controle, ...fiche, ...(r.mots ? { mots: r.mots } : {}) });
+    return { source: relatif, chemin, duree: r.duree, ...controle };
   });
 }
 

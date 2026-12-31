@@ -1,8 +1,9 @@
 // Lecture et écriture d'un projet : projets/<nom>/{projet.json, medias/, soustitres/, rendus/}.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import { dossierProjets, lireConfig } from './config.ts';
+import { dossierProjets, lireConfig, RACINE } from './config.ts';
 import { ErreurRude } from './erreurs.ts';
+import { instantaner } from './historique.ts';
 import type { Fiche, Projet, SousTitres } from './types.ts';
 import { valider } from './validation.ts';
 
@@ -40,7 +41,13 @@ export function lireProjet(nom: string): Projet {
   return valider(brut);
 }
 
-export const ecrireProjet = (projet: Projet) => ecrireJson(join(dossierDe(projet.nom), 'projet.json'), valider(projet));
+/** La version remplacée est gardée dans .historique/ : `rude revenir` la rend. */
+export function ecrireProjet(projet: Projet): void {
+  const dossier = dossierDe(projet.nom);
+  const valide = valider(projet);
+  instantaner(dossier);
+  ecrireJson(join(dossier, 'projet.json'), valide);
+}
 
 export function listerProjets(): string[] {
   const racine = dossierProjets();
@@ -50,6 +57,8 @@ export function listerProjets(): string[] {
 
 /** Chemin d'un fichier cité dans projet.json : relatif au projet, sans pouvoir en sortir ; ou absolu. */
 export function cheminMedia(nom: string, source: string): string {
+  // Module fourni avec Rude (voir `rude habillage --liste`).
+  if (source.startsWith('rude:habillage/')) return join(RACINE, 'src/rendu/habillage.ts');
   if (isAbsolute(source)) return source;
   const base = dossierDe(nom);
   const chemin = resolve(base, source);

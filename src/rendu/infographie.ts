@@ -4,35 +4,21 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { convertSVGTextToPath, createCanvas, loadImage, Path2D, type Canvas, type Image, type SKRSContext2D } from '@napi-rs/canvas';
+import { createCanvas, loadImage, type Canvas, type Image, type SKRSContext2D } from '@napi-rs/canvas';
 import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import type { Courbe, InfosDessin, Mot } from '../noyau/types.ts';
 import { borner, courber, melanger } from './animation.ts';
-import { fonte } from './polices.ts';
-import { couper, largeurDe, lettresDe } from './texte.ts';
+import { BLOCS, dureeAvancement, ecranDe, erreurBloc, facade } from './blocs.ts';
+import { couper, lettresDe } from './texte.ts';
+import { degrade, ecrire, largeurTexte, ligne, partie, plaque, rectangle, THEME, type Theme } from './traces.ts';
 
-export interface Theme {
-  /** Une couleur, ou [centre, bords]. */
-  fond: string | [string, string];
-  carte: string; carteClaire: string; tuile: string; chaud: string; bord: string;
-  texte: string; texteDoux: string; encre: string; encreDouce: string;
-  accent: [string, string];
-  ok: string; alerte: string; police: string;
-}
-
-const THEME: Theme = {
-  fond: ['#10223f', '#050c19'],
-  carte: '#162441', carteClaire: '#fdfdfc', tuile: '#1d2d50', chaud: '#2c2332', bord: 'rgba(255,255,255,0.09)',
-  texte: '#f6f8fd', texteDoux: '#97a7c6', encre: '#182033', encreDouce: '#6b7488',
-  accent: ['#ffa94d', '#f0580e'],
-  ok: '#23b169', alerte: '#ef5350', police: 'Poppins',
-};
+export type { Theme } from './traces.ts';
 
 export interface CleCamera { t: number; x?: number; y?: number; zoom?: number; rotation?: number; duree?: number }
 export interface Etat {
   t: number; duree?: number; courbe?: Courbe;
   x?: number; y?: number; echelle?: number; rotation?: number; opacite?: number; flou?: number;
-  valeur?: number; trace?: number; pixels?: number; actif?: number;
+  valeur?: number; trace?: number; pixels?: number; actif?: number; avancement?: number;
 }
 /** Un élément de la scène : `type`, les clés communes et celles de son type (voir TYPES). */
 export interface Element { type: string; [cle: string]: unknown }
@@ -59,9 +45,10 @@ const TYPES: Record<string, { cles: string[]; etats?: string[] }> = {
   coche: { cles: ['trace', 'taille', 'couleur'], etats: ['trace'] },
   groupe: { cles: ['enfants'] },
   dessin: { cles: ['dessiner', 'l', 'h'] },
+  ...Object.fromEntries(Object.entries(BLOCS).map(([nom, b]) => [nom, { cles: b.cles, ...(b.etats ? { etats: b.etats } : {}) }])),
 };
 const ETATS = ['x', 'y', 'echelle', 'rotation', 'opacite', 'flou'];
-const NOMBRES = ['x', 'y', 'profondeur', 'echelle', 'rotation', 'opacite', 'flou', 'debut', 'fin', 'l', 'h', 'taille', 'graisse', 'largeurMax', 'interligne', 'frappe', 'valeur', 'decimales', 'trace', 'pixels', 'actif', 'epaisseur'];
+const NOMBRES = ['x', 'y', 'profondeur', 'echelle', 'rotation', 'opacite', 'flou', 'debut', 'fin', 'l', 'h', 'taille', 'graisse', 'largeurMax', 'interligne', 'frappe', 'valeur', 'decimales', 'trace', 'pixels', 'actif', 'epaisseur', 'avancement', 'pas', 'min', 'max'];
 
 const erreur = (message: string, aide?: string) => new ErreurRude(`infographie : ${message}`, aide);
 
@@ -149,6 +136,10 @@ interface Noeud {
   enfants: Noeud[];
   clair: boolean;
   phase: number;
+  /** Durée du dessin spontané de `avancement`, ou 0. */
+  auto: number;
+  /** Mise en page d'un bloc composé. */
+  calcul?: unknown;
   /** Mise en page du texte, calculée à la première image. */
   mise?: { lignes: string[]; largeurs: number[]; l: number; h: number };
 }
@@ -169,6 +160,7 @@ function preparer(e: Element, qui: string, parent: Noeud | null, rang: { n: numb
   if (type === 'icone' && typeof el['source'] !== 'string') throw erreur(`${nom} : « source » manque`);
   if (type === 'trait' && !(Array.isArray(el['points']) && el['points'].length > 1)) throw erreur(`${nom} : « points » demande au moins deux points [x, y]`);
   if (type === 'dessin' && typeof el['dessiner'] !== 'function') throw erreur(`${nom} : « dessiner » doit être une fonction (ctx, { t, age })`);
+  if (Object.hasOwn(BLOCS, type)) BLOCS[type]!.verifier(el, erreurBloc(nom));
   if (parent && el['profondeur']) throw erreur(`${nom} : « profondeur » ne vaut que pour un élément de premier niveau`);
 
   const etats = (el['etats'] ?? []) as Etat[];
@@ -192,7 +184,8 @@ function preparer(e: Element, qui: string, parent: Noeud | null, rang: { n: numb
   if (el['style'] !== undefined && !['sombre', 'claire'].includes(el['style'])) throw erreur(`${nom} : style inconnu « ${el['style']} » (sombre, claire)`);
   if (el['alignement'] !== undefined && !['gauche', 'centre', 'droite'].includes(el['alignement'])) throw erreur(`${nom} : alignement inconnu « ${el['alignement']} »`);
 
-  const style = el['style'] ?? (type === 'fenetre' ? 'claire' : type === 'carte' ? 'sombre' : undefined);
+  const style = el['style'] ?? (type === 'fenetre' || type === 'navigateur' ? 'claire' : type === 'carte' || type === 'telephone' ? 'sombre' : undefined);
+  const regle = el['avancement'] !== undefined || etats.some((s) => s.avancement !== undefined);
   const noeud: Noeud = {
     e: el, type, nom,
     debut: el['debut'] ?? parent?.debut ?? 0,
@@ -201,10 +194,12 @@ function preparer(e: Element, qui: string, parent: Noeud | null, rang: { n: numb
     base: {
       x: el['x'] ?? 0, y: el['y'] ?? 0, echelle: el['echelle'] ?? 1, rotation: el['rotation'] ?? 0, opacite: el['opacite'] ?? 1, flou: el['flou'] ?? 0,
       valeur: el['valeur'] ?? 0, trace: el['trace'] ?? 1, pixels: el['pixels'] ?? 0, actif: el['actif'] ?? 0,
+      avancement: el['avancement'] ?? 0,
     },
     enfants: [],
     clair: style ? style === 'claire' : (parent?.clair ?? false),
     phase: rang.n++ * 2.4,
+    auto: def.etats?.includes('avancement') && !regle ? dureeAvancement(type, el) : 0,
   };
   if (el['enfants'] !== undefined) {
     if (!Array.isArray(el['enfants'])) throw erreur(`${nom} : « enfants » doit être une liste`);
@@ -219,6 +214,7 @@ function poseDe(n: Noeud, t: number): Record<string, number> | null {
   if (t < n.debut || (fin !== undefined && t >= fin)) return null;
   const v = suivre(n.base, n.etats, t);
   const age = t - n.debut;
+  if (n.auto) v['avancement'] = courber('douce', (age - 0.15) / n.auto);
   const e = n.entree;
   if (e && age < e.duree) {
     // `a` : l'âge ramené à la durée habituelle de cette entrée.
@@ -259,147 +255,6 @@ function poseDe(n: Noeud, t: number): Record<string, number> | null {
   }
   v['opacite'] = borner(v['opacite']!);
   return v['opacite']! < 0.002 || v['echelle']! <= 0.001 ? null : v;
-}
-
-// ── Texte ───────────────────────────────────────────────────────────────────
-
-// Les lettres sont tracées en courbes, et non avec `fillText` : celui-ci cale chaque lettre sur la grille des
-// pixels, et un texte tremble alors pendant un zoom lent. Les émojis, en couleurs, restent à `fillText`.
-const traces = new Map<string, Path2D>();
-const EMOJI = /\p{Extended_Pictographic}/u;
-const echapper = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-/** Tracé d'une ligne en corps 100, ligne de base à l'origine. */
-function traceDe(texte: string, graisse: number, police: string): Path2D {
-  const poids = fonte(graisse, 100, police).split(' ')[0];
-  const cle = `${poids}|${police}|${texte}`;
-  let p = traces.get(cle);
-  if (p) return p;
-  const svg = convertSVGTextToPath(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><text xml:space="preserve" font-family="${police.replaceAll('"', '')}" font-weight="${poids}" font-size="100">${echapper(texte)}</text></svg>`,
-  ).toString();
-  p = new Path2D();
-  // Une lettre posée à l'origine n'a pas de `transform`.
-  for (const [, x = 0, y = 0, d] of svg.matchAll(/<path (?:transform="translate\(([-\d.e]+)(?:[ ,]+([-\d.e]+))?\)" )?d="([^"]+)"/g)) {
-    p.addPath(new Path2D(d), { a: 1, b: 0, c: 0, d: 1, e: Number(x), f: Number(y) });
-  }
-  if (traces.size > 2000) traces.clear();
-  traces.set(cle, p);
-  return p;
-}
-
-const largeurTexte = (texte: string, graisse: number, px: number, police: string) =>
-  (largeurDe(texte, { police, graisse, px: 100, couleur: '' }) * px) / 100;
-
-/** `x`, `y` : début de la ligne de base. Deux couleurs : dégradé sur `largeur`, à partir de x + `depart`. */
-function ecrire(ctx: SKRSContext2D, texte: string, x: number, y: number, px: number, graisse: number, police: string, couleur: string | [string, string], largeur = 0, depart = 0): void {
-  const k = px / 100;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(k, k);
-  if (typeof couleur === 'string') ctx.fillStyle = couleur;
-  else ctx.fillStyle = degrade(ctx, couleur, depart / k, 0, (depart + Math.max(1, largeur)) / k, 0);
-  if (EMOJI.test(texte)) {
-    ctx.font = fonte(graisse, 100, police);
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'left';
-    ctx.fillText(texte, 0, 0);
-  } else ctx.fill(traceDe(texte, graisse, police));
-  ctx.restore();
-}
-
-function degrade(ctx: SKRSContext2D, couleurs: [string, string], x0: number, y0: number, x1: number, y1: number) {
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, couleurs[0]);
-  g.addColorStop(1, couleurs[1]);
-  return g;
-}
-
-// ── Formes ──────────────────────────────────────────────────────────────────
-
-const ombres = new Map<string, Canvas>();
-
-/** Ombre douce d'un rectangle arrondi : floutée une fois, en petit, puis agrandie. */
-function ombre(ctx: SKRSContext2D, l: number, h: number, r: number, couleur: string, opacite: number, dy: number): void {
-  if (l <= 0 || h <= 0 || opacite <= 0) return;
-  const k = 6, m = 66;
-  const cle = `${l}|${h}|${r}|${couleur}`;
-  let c = ombres.get(cle);
-  if (!c) {
-    c = createCanvas(Math.ceil((l + 2 * m) / k), Math.ceil((h + 2 * m) / k));
-    const x = c.getContext('2d');
-    x.filter = `blur(${22 / k}px)`;
-    x.fillStyle = couleur;
-    x.beginPath();
-    x.roundRect(m / k, m / k, l / k, h / k, r / k);
-    x.fill();
-    if (ombres.size > 300) ombres.clear();
-    ombres.set(cle, c);
-  }
-  ctx.save();
-  ctx.globalAlpha *= opacite;
-  ctx.drawImage(c, -l / 2 - m, -h / 2 - m + dy, c.width * k, c.height * k);
-  ctx.restore();
-}
-
-function rectangle(ctx: SKRSContext2D, l: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.roundRect(-l / 2, -h / 2, l, h, Math.max(0, Math.min(r, l / 2, h / 2)));
-}
-
-/** Le corps d'une carte, d'une fenêtre ou d'une tuile. `actif` : bord orange et fond réchauffé. */
-function plaque(ctx: SKRSContext2D, theme: Theme, l: number, h: number, r: number, fond: string, clair: boolean, actif: number): void {
-  const alpha = ctx.globalAlpha;
-  ombre(ctx, l, h, r, '#000000', clair ? 0.5 : 0.42, 18);
-  ombre(ctx, l, h, r, theme.accent[1], 0.42 * actif, 4);
-  rectangle(ctx, l, h, r);
-  ctx.fillStyle = fond;
-  ctx.fill();
-  if (actif > 0) {
-    ctx.globalAlpha = alpha * actif;
-    ctx.fillStyle = clair ? '#fff2e6' : theme.chaud;
-    ctx.fill();
-    ctx.globalAlpha = alpha;
-  }
-  if (!clair) {
-    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-    g.addColorStop(0, 'rgba(255,255,255,0.05)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = theme.bord;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-  }
-  if (actif > 0) {
-    ctx.globalAlpha = alpha * actif;
-    ctx.strokeStyle = degrade(ctx, theme.accent, -l / 2, -h / 2, l / 2, h / 2);
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-    ctx.globalAlpha = alpha;
-  }
-}
-
-/** La part `trace` (0 à 1) d'une ligne brisée, et la direction de son dernier morceau. */
-function partie(points: [number, number][], trace: number): { points: [number, number][]; angle: number; longueur: number } {
-  const longueurs = points.slice(1).map(([x, y], i) => Math.hypot(x - points[i]![0], y - points[i]![1]));
-  const longueur = longueurs.reduce((a, b) => a + b, 0) * borner(trace);
-  const faite: [number, number][] = [points[0]!];
-  let reste = longueur, angle = 0;
-  for (let i = 0; i < longueurs.length && reste > 0; i++) {
-    const [x0, y0] = points[i]!, [x1, y1] = points[i + 1]!;
-    const p = longueurs[i] ? Math.min(1, reste / longueurs[i]!) : 1;
-    faite.push([melanger(x0, x1, p), melanger(y0, y1, p)]);
-    if (longueurs[i]) angle = Math.atan2(y1 - y0, x1 - x0);
-    reste -= longueurs[i]!;
-  }
-  return { points: faite, angle, longueur };
-}
-
-function ligne(ctx: SKRSContext2D, points: [number, number][]): void {
-  ctx.beginPath();
-  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.stroke();
 }
 
 // ── Images ──────────────────────────────────────────────────────────────────
@@ -461,7 +316,7 @@ export function infographie(url: string, options: Options): (ctx: SKRSContext2D,
   async function charger(): Promise<void> {
     const lues = new Map<string, Promise<Vignettes>>();
     const tous = (liste: Noeud[]): Noeud[] => liste.flatMap((n) => [n, ...tous(n.enfants)]);
-    for (const n of tous(racines).filter((n) => n.type === 'icone')) {
+    for (const n of tous(racines).filter((n) => n.type === 'icone' || ((n.type === 'telephone' || n.type === 'navigateur') && n.e['source'] !== undefined))) {
       const chemin = resolve(dossier, n.e['source']);
       if (!existsSync(chemin)) throw erreur(`${n.nom} : image introuvable : ${chemin}`);
       let lue = lues.get(chemin);
@@ -536,9 +391,10 @@ export function infographie(url: string, options: Options): (ctx: SKRSContext2D,
         b = [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m];
         break;
       }
-      default: b = [0, 0, 0, 0];
+      default: b = Object.hasOwn(BLOCS, n.type) ? autour(...BLOCS[n.type]!.dimensions(n, theme), 90) : [0, 0, 0, 0];
     }
-    for (const enfant of n.enfants) {
+    // Les enfants d'un appareil sont rognés à son écran : ils n'agrandissent pas sa boîte.
+    for (const enfant of n.type === 'telephone' || n.type === 'navigateur' ? [] : n.enfants) {
       const p = poseDe(enfant, t);
       if (!p) continue;
       const c = boite(enfant, p, t);
@@ -721,6 +577,18 @@ export function infographie(url: string, options: Options): (ctx: SKRSContext2D,
           throw erreur(`${n.nom} : dessiner a échoué : ${messageDe(err)}`);
         }
         break;
+      default:
+        BLOCS[n.type]?.dessiner(ctx, n, { theme, image: images.get(n)?.moities[0] }, pose, t);
+    }
+    const appareil = n.type === 'telephone' || n.type === 'navigateur';
+    if (appareil) {
+      const [l, h] = BLOCS[n.type]!.dimensions(n, theme);
+      const ecran = ecranDe(n.type, l, h)!;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-ecran.l / 2, ecran.y - ecran.h / 2, ecran.l, ecran.h, ecran.r);
+      ctx.clip();
+      ctx.translate(0, ecran.y);
     }
     for (const enfant of n.enfants) {
       const p = poseDe(enfant, t);
@@ -729,6 +597,10 @@ export function infographie(url: string, options: Options): (ctx: SKRSContext2D,
       placer(ctx, p, p['x']!, p['y']!, 1);
       await poser(ctx, enfant, p, t, profondeur);
       ctx.restore();
+    }
+    if (appareil) {
+      ctx.restore();
+      facade(ctx, n.type, ...BLOCS[n.type]!.dimensions(n, theme));
     }
   }
 

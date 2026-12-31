@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "nom": "habillage",
+  "titre": "Exemple d'habillage : aucun fichier, aucun module à écrire",
+  "langue": "fr",
+  "format": { "largeur": 1080, "hauteur": 1920, "ips": 30 },
+  "calques": [
+    { "id": "fond", "type": "code", "module": "rude:habillage/fond", "debut": 0, "duree": 19.5, "parametres": { "style": "degrade" } },
+    { "id": "titre", "type": "code", "module": "rude:habillage/titre", "debut": 0, "duree": 3, "parametres": { "surtitre": "Tutoriel", "titre": "Monter une vidéo en dix minutes", "style": "bandes" } },
+    { "id": "rebours", "type": "code", "module": "rude:habillage/rebours", "debut": 3, "duree": 3.5, "parametres": { "de": 3, "fin": "Go !" } },
+    { "id": "chapitre", "type": "code", "module": "rude:habillage/chapitre", "debut": 6.5, "duree": 4, "parametres": { "numero": 1, "total": 3, "titre": "Couper les silences" } },
+    { "id": "compteur", "type": "code", "module": "rude:habillage/compteur", "debut": 6.8, "duree": 3.7, "parametres": { "a": 214, "libelle": "mots transcrits" } },
+    { "id": "nom", "type": "code", "module": "rude:habillage/nom", "debut": 10.5, "duree": 2.5, "parametres": { "nom": "Valentin", "fonction": "Créateur de Rude" } },
+    { "id": "abonnement", "type": "code", "module": "rude:habillage/abonnement", "debut": 13, "duree": 3 },
+    { "id": "fin", "type": "code", "module": "rude:habillage/fin", "debut": 16, "duree": 3.5 },
+    { "id": "avance", "type": "code", "module": "rude:habillage/progression", "debut": 0, "duree": 19.5, "parametres": { "style": "segments", "segments": 3 } }
+  ],
+  "sons": []
+}

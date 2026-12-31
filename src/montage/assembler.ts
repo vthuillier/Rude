@@ -11,7 +11,7 @@ import { ausculter } from './importer.ts';
 const ZOOM = 1.12;
 const micro = (t: number) => Math.round(t * 1e6) / 1e6;
 
-export interface OptionsAssemblage { plan: string; debut?: number; zooms?: boolean; suivreVisage?: boolean; remplacer?: boolean }
+export interface OptionsAssemblage { plan: string; debut?: number; zooms?: boolean; suivreVisage?: boolean; /** « fondu:0.2 » : fondu enchaîné entre les plans. */ transitions?: string; remplacer?: boolean }
 
 type CadreVisage = (v: Analyse['visages'], o: { depart: number; duree: number; source: { largeur: number; hauteur: number }; cadre: { largeur: number; hauteur: number }; zoom?: number }) => CleCadre[];
 
@@ -25,7 +25,15 @@ function lirePlan(nom: string, plan: string): PlanDeCoupe {
   return p;
 }
 
-export async function assembler(nom: string, { plan, debut, zooms, suivreVisage, remplacer }: OptionsAssemblage) {
+function dureeFondu(transitions: string | undefined): number {
+  if (transitions === undefined) return 0;
+  const d = Number(/^fondu:([\d.]+)$/.exec(transitions)?.[1]);
+  if (!(d > 0 && d <= 2)) throw new ErreurRude(`--transitions illisible : ${transitions}`, 'fondu:0.2 (secondes, 2 au plus)');
+  return d;
+}
+
+export async function assembler(nom: string, { plan, debut, zooms, suivreVisage, transitions, remplacer }: OptionsAssemblage) {
+  const fondu = dureeFondu(transitions);
   const lu = lirePlan(nom, plan);
   const media = ouvrirMedia(nom, lu.source);
   const sonde = await ausculter(media.chemin);
@@ -78,8 +86,12 @@ export async function assembler(nom: string, { plan, debut, zooms, suivreVisage,
   const cadre = { largeur: projet.format.largeur, hauteur: projet.format.hauteur };
   let image = Math.round(depuis * ips);
   const calques: CalqueVideo[] = [], sons: PisteSon[] = [];
+  // Le fondu fait se chevaucher deux plans voisins, jamais de plus de la moitié du plus court.
+  const recouvre = plans.map((p, i) => (i ? Math.min(Math.round(fondu * ips), Math.floor(Math.min(p.b - p.a, plans[i - 1]!.b - plans[i - 1]!.a) / 2)) : 0));
   plans.forEach((p, i) => {
     const n = p.b - p.a;
+    image -= recouvre[i]!;
+    const entree = recouvre[i]! / ips, sortie = (recouvre[i + 1] ?? 0) / ips;
     const commun = {
       source: media.relatif,
       // Arrondi vers le bas : la recherche de ffmpeg ne doit pas sauter l'image voulue.
@@ -87,8 +99,12 @@ export async function assembler(nom: string, { plan, debut, zooms, suivreVisage,
       debut: micro(image / ips), duree: micro(n / ips),
     };
     image += n;
-    if (!video) return void sons.push({ id: id(), role: 'voix', ...commun, fonduEntree: 0.01, fonduSortie: 0.01 });
-    const calque: CalqueVideo = { id: id(), type: 'video', ...commun, gain: 0, parle: true };
+    const fondus = { fonduEntree: micro(entree || 0.01), fonduSortie: micro(sortie || 0.01) };
+    if (!video) return void sons.push({ id: id(), role: 'voix', ...commun, ...fondus });
+    const calque: CalqueVideo = { id: id(), type: 'video', ...commun, ...(fondu ? {} : { gain: 0, parle: true }) };
+    if (entree) calque.entree = { effet: 'fondu', duree: micro(entree), courbe: 'lineaire' };
+    // Le son d'un calque ne sait pas se fondre : avec des transitions, il passe par une piste « voix ».
+    if (fondu && sonde.audio) sons.push({ id: id(), role: 'voix', ...commun, ...fondus });
     // Un plan sur deux est resserré : le saut entre deux coupes se voit moins.
     const zoom = zooms && i % 2 === 1 ? ZOOM : 1;
     const suivi = cadreVisage && visages.length
@@ -110,7 +126,7 @@ export async function assembler(nom: string, { plan, debut, zooms, suivreVisage,
   for (const a of avertissements) dire(a);
   return {
     calques: calques.map((c) => c.id), sons: sons.map((s) => s.id),
-    duree: micro(plans.reduce((s, p) => s + p.b - p.a, 0) / ips),
+    duree: micro(plans.reduce((s, p, i) => s + p.b - p.a - recouvre[i]!, 0) / ips),
     debut: micro(Math.round(depuis * ips) / ips),
     ...(projet.duree !== undefined && image / ips > projet.duree ? { alerte: `projet.duree (${projet.duree} s) tronque le montage` } : {}),
     ...(avertissements.length ? { avertissements } : {}),

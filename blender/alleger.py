@@ -118,7 +118,8 @@ def main():
     n.links.new(textures["relief"].outputs["Color"], carte.inputs["Color"])
     n.links.new(carte.outputs["Normal"], principal.inputs["Normal"])
     choisir(leger)
-    bpy.ops.export_scene.gltf(filepath=d["sortie"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_image_format="JPEG", export_jpeg_quality=90)
+    # Les tangentes de Blender partent avec le modèle : recalculées à l'affichage, elles tordraient le relief cuit.
+    bpy.ops.export_scene.gltf(filepath=d["sortie"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_image_format="JPEG", export_jpeg_quality=90, export_tangents=True)
     print("rude-resultat:" + json.dumps({"facesAvant": avant, "faces": len(leger.data.polygons)}))
 
 

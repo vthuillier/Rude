@@ -67,12 +67,12 @@ function scene(paysage) {
   const fenetre = {
     type: 'fenetre', titre: 'assistant', ...ici, l: large, h: haut, debut: 3, entree: 'aucune',
     enfants: [
-      { type: 'texte', texte: 'Ajoute la page de connexion.', x: gauche, y: demande, taille: paysage ? 52 : 46, alignement: 'gauche', debut: 4.2, frappe: 22 },
-      coche('Formulaire prêt', pret, 5.6),
-      coche('Tests au vert', tests, 6),
+      { type: 'texte', texte: 'Ajoute la page de connexion.', x: gauche, y: demande, taille: paysage ? 52 : 46, alignement: 'gauche', debut: 3.3, frappe: 24 },
+      coche('Formulaire prêt', pret, 4.9),
+      coche('Tests au vert', tests, 5.5),
       { type: 'texte', texte: 'Avancement', x: gauche, y: legende, taille: 30, graisse: 500, couleur: 'texteDoux', alignement: 'gauche' },
-      { type: 'compteur', x: -gauche, y: legende - 4, taille: 46, apres: ' %', alignement: 'droite', accent: true, etats: [{ t: 4.6, duree: 2, valeur: 100 }] },
-      { type: 'jauge', y: barre, l: large - 128, h: 26, etats: [{ t: 4.6, duree: 2, valeur: 1 }] },
+      { type: 'compteur', x: -gauche, y: legende - 4, taille: 46, apres: ' %', alignement: 'droite', accent: true, etats: [{ t: 3.8, duree: 2.4, valeur: 100 }] },
+      { type: 'jauge', y: barre, l: large - 128, h: 26, etats: [{ t: 3.8, duree: 2.4, valeur: 1 }] },
     ],
   };
 
@@ -90,6 +90,8 @@ function scene(paysage) {
 
   return infographie(import.meta.url, {
     derive: true,
+    // Un fond un peu plus clair que celui par défaut : après encodage, le bleu nuit paraît noir.
+    theme: { fond: ['#1a3563', '#0a1630'] },
     camera: [
       // Plongée sur la carte mise en avant, puis glissade vers la fenêtre et recul.
       { t: 1.9, duree: 1.3, zoom: 1.14 },

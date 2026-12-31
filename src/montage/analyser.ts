@@ -3,14 +3,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import { dire, ffmpeg, lancer } from '../noyau/processus.ts';
-import { dossierDe, ecrireFiche, ecrireJson, lireProjet } from '../noyau/projet.ts';
-import type { Analyse, Etalonnage, Mot } from '../noyau/types.ts';
+import { cheminMedia, dossierDe, ecrireFiche, ecrireJson, lireFiche, lireProjet } from '../noyau/projet.ts';
+import type { Analyse, Etalonnage, Fiche, Mot } from '../noyau/types.ts';
 import { decouper, ranger } from '../langue/segments.ts';
 import { avecDossier, enveloppe, extraireWav, ms, nomSimple, ouvrirMedia, PAS, sousDossier, Wav } from './commun.ts';
 import { ausculter } from './importer.ts';
 import { blocs, ecouterRush, type Intervalle } from './paroles.ts';
 import { niveaux, silences, voyellesTenues, type Niveaux } from './signal.ts';
-import { estTic, hesitationsDuTexte, phrases, type Hesitation } from './texte.ts';
+import { ecartsTexte, estTic, hesitationsDuTexte, phrases, type EcartsTexte, type Hesitation } from './texte.ts';
 
 /** Volume perçu (LUFS) et crête vraie (dBTP) de la source. */
 async function mesurerVolume(source: string) {
@@ -137,10 +137,19 @@ function lisible(a: Analyse, mots: Mot[]): string {
   return l.join('\n') + '\n';
 }
 
-export async function analyser(nom: string, { source, langue, contexte }: { source: string; langue?: string; contexte?: string }): Promise<{ analyse: string; texte: string; resume: Record<string, unknown> }> {
+/** La fiche de la voix générée d'où vient ce son, débruitée ou non. */
+function voixGeneree(nom: string, fiche: Fiche | null): Fiche | null {
+  if (fiche?.outil !== 'nettoyer' || typeof fiche.demande.source !== 'string') return fiche?.outil === 'voix' ? fiche : null;
+  return voixGeneree(nom, lireFiche(cheminMedia(nom, fiche.demande.source)));
+}
+
+export async function analyser(nom: string, { source, langue, contexte }: { source: string; langue?: string; contexte?: string }): Promise<{ analyse: string; texte: string; resume: Record<string, unknown>; ecartsTexte?: EcartsTexte }> {
   const depart = performance.now();
   const projet = lireProjet(nom);
   const media = ouvrirMedia(nom, source);
+  // Sa fiche a le texte exact et le calage qui va avec : on la vérifie, on ne la réécrit jamais.
+  const voix = voixGeneree(nom, media.fiche);
+  const voulu = voix ? String(voix.demande.texte ?? voix.texte ?? '') : '';
   const sonde = await ausculter(media.chemin);
   const image = !!sonde.video && !sonde.video.codec_name?.match(/png|mjpeg/);
   if (!image && !sonde.audio) throw new ErreurRude(`Rien à analyser dans ${source} : ni son ni vidéo`);
@@ -158,7 +167,7 @@ export async function analyser(nom: string, { source, langue, contexte }: { sour
       const passages = blocs(silences(env, n, 0.3), env, wav.duree);
       // Un son quasi muet ne s'envoie pas à whisper : il y inventerait des phrases.
       if (passages.length && n.parole > -60) {
-        const entendu = await ecouterRush(wav, passages, travail, { langue, contexte });
+        const entendu = await ecouterRush(wav, passages, travail, { langue: langue ?? voix?.langue, contexte });
         const caches = euhCaches(wav, env, n, resserrer(entendu.mots, analyse.silences));
         mots = caches.mots;
         if (mots.length) analyse.langue = entendu.langue;
@@ -174,11 +183,21 @@ export async function analyser(nom: string, { source, langue, contexte }: { sour
   });
   analyse.segments = ranger(decouper(mots));
 
+  const ecarts = voix ? ecartsTexte(voulu, mots.map((m) => m.texte).join(' ')) : undefined;
   const c = analyse.conseils;
   const nb = (g: Hesitation['genre']) => analyse.hesitations.filter((h) => h.genre === g).length;
   if (!sonde.audio) c.push('Aucun son : prévoir une voix off ou de la musique.');
   else if (!mots.length) c.push('Aucune parole reconnue : monter à l’image.');
-  if (nb('reprise') + nb('faux-depart')) c.push(`${nb('reprise') + nb('faux-depart')} prise(s) ratée(s) ou redite(s) : garder la dernière prise (vérifier qu’elle est complète).`);
+  if (ecarts) {
+    const liste = [
+      ...ecarts.changes.map((e) => `« ${e.voulu} » entendu « ${e.entendu} »`),
+      ...ecarts.manquants.map((m) => `« ${m} » manque`), ...ecarts.ajoutes.map((m) => `« ${m} » en trop`),
+    ];
+    c.push(liste.length
+      ? `Voix générée, écarts avec le texte voulu : ${liste.join(', ')}. Souvent une faute de la transcription ; écouter, et régénérer si la voix dit vraiment autre chose.`
+      : 'Voix générée : les paroles entendues sont celles du texte.');
+  }
+  if (!voix && nb('reprise') + nb('faux-depart')) c.push(`${nb('reprise') + nb('faux-depart')} prise(s) ratée(s) ou redite(s) : garder la dernière prise (vérifier qu’elle est complète).`);
   if (nb('tic')) c.push(`${nb('tic')} hésitation(s) : les couper sauf si elles donnent du naturel.`);
   if (analyse.son && sonde.audio) {
     if (analyse.son.volume < -28) c.push(`Son faible (${analyse.son.volume} LUFS) : le rendu remonte le niveau, mais le bruit avec ; nettoyer d’abord.`);
@@ -190,16 +209,18 @@ export async function analyser(nom: string, { source, langue, contexte }: { sour
     const couche = sonde.video.width! >= sonde.video.height!, veut = projet.format.largeur >= projet.format.hauteur;
     if (couche !== veut) c.push(`Image ${couche ? 'horizontale' : 'verticale'} pour un projet ${veut ? 'horizontal' : 'vertical'} : assembler avec suivi du visage et vérifier le recadrage.`);
   }
-  if (mots.length) c.push(`Ensuite : rude derusher <projet> --source ${media.relatif}`);
+  if (voix) c.push(`Ensuite : la poser dans « sons » (role « voix »), caler les plans sur les mots de ${media.relatif}.json, puis rude soustitrer ${nom}. Rien à dérusher.`);
+  else if (mots.length) c.push(`Ensuite : rude derusher <projet> --source ${media.relatif}`);
 
   const dossier = sousDossier(nom, 'analyses');
   const base = join(dossier, nomSimple(media.chemin));
   ecrireJson(`${base}.json`, analyse);
   writeFileSync(`${base}.txt`, lisible(analyse, mots));
   // `rude soustitrer` se sert du calage posé dans la fiche.
-  if (media.fiche) ecrireFiche(media.chemin, { ...media.fiche, mots, texte: mots.map((m) => m.texte).join(' '), ...(analyse.langue ? { langue: analyse.langue } : {}) });
+  if (media.fiche && !voix) ecrireFiche(media.chemin, { ...media.fiche, mots, texte: mots.map((m) => m.texte).join(' '), ...(analyse.langue ? { langue: analyse.langue } : {}) });
   return {
     analyse: relative(dossierDe(nom), `${base}.json`),
+    ...(ecarts ? { ecartsTexte: ecarts } : {}),
     texte: relative(dossierDe(nom), `${base}.txt`),
     resume: {
       duree: analyse.duree, langue: analyse.langue, mots: mots.length, passages: phrases(mots).length, silences: analyse.silences.length,

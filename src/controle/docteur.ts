@@ -69,6 +69,20 @@ export function etatModele(depot: string, racine = DOSSIER_HF): Resultat {
   return bon('complet');
 }
 
+/** Chaque fichier annoncé par polices.json est là et lisible ; Poppins, police par défaut, doit en faire partie. */
+export function etatPolices(dossier = join(RACINE, 'polices')): Resultat {
+  const aide = `Remettez les fichiers dans ${dossier} : git checkout -- polices`;
+  const liste = join(dossier, 'polices.json');
+  if (!existsSync(liste)) return mauvais('polices.json absent', aide);
+  const familles = JSON.parse(readFileSync(liste, 'utf8')) as { famille: string; fichiers: string[] }[];
+  // Un fichier de police commence par sa signature ; tronqué à vide ou remplacé par une page d'erreur, non.
+  const lisible = (f: string) => existsSync(f) && statSync(f).size > 1000 && ['00010000', '4f54544f', '74727565', '74746366'].includes(readFileSync(f).subarray(0, 4).toString('hex'));
+  const manques = familles.flatMap((f) => f.fichiers).filter((f) => !lisible(join(dossier, f)));
+  if (manques.length) return mauvais(`fichiers absents ou abîmés : ${manques.join(', ')}`, aide);
+  if (!familles.some((f) => f.famille === 'Poppins')) return mauvais('Poppins absente, c’est la police par défaut', aide);
+  return bon(`${familles.length} familles : ${familles.map((f) => f.famille).join(', ')}`);
+}
+
 function portOuvert(adresse: string): Promise<boolean> {
   const [hote, port] = adresse.split(':');
   return new Promise((ok) => {
@@ -146,11 +160,7 @@ export async function docteur(): Promise<{ ok: boolean; points: Point[] }> {
       try { accessSync(f, constants.X_OK); return bon(`outils/${outil}`); }
       catch { return mauvais('binaire absent', `swiftc -O ${join(RACINE, 'natif', `${outil}.swift`)} -o ${f}`); }
     }]),
-    ['Polices', () => {
-      const d = join(RACINE, 'polices');
-      const n = existsSync(d) ? fichiersDe(d).filter((f) => /\.(ttf|otf)$/i.test(f)).length : 0;
-      return n ? bon(`${n} polices`) : mauvais('aucune police', `Copiez des polices libres (.ttf ou .otf) dans ${d}`);
-    }],
+    ['Polices', () => etatPolices()],
     ['Espace libre', () => {
       const s = statfsSync(RACINE);
       const libre = (s.bavail * s.bsize) / GO;

@@ -47,12 +47,12 @@ test('de la création au MP4 contrôlé', async () => {
   ];
   p.sons = [
     { id: 'v', role: 'voix', source: 'medias/voix.wav', debut: 0.5 },
-    { id: 'm', role: 'musique', source: 'medias/musique.wav', debut: 0, duree: 3, boucle: true, gain: -8 },
+    { id: 'm', role: 'musique', source: 'medias/musique.wav', debut: 0, duree: 3, boucle: true, gain: -8, fonduSortie: 0.5 },
   ];
   writeFileSync(fichier, JSON.stringify(p));
 
   const st = await reussir('soustitrer', 'demo');
-  assert.ok(st.segments >= 1 || st.segments.length >= 1);
+  assert.ok(st.segments >= 1);
   assert.equal(JSON.parse(readFileSync(join(dossier, 'soustitres/fr.json'), 'utf8')).segments[0].debut, 0.5);
   await reussir('exporter', 'demo', '--source', 'soustitres/fr.json', '--format', 'srt');
   assert.equal((await reussir('verifier', 'demo')).duree, 3);
@@ -66,7 +66,7 @@ test('de la création au MP4 contrôlé', async () => {
   assert.deepEqual([rendu.largeur, rendu.hauteur], [540, 960]);
   assert.deepEqual([large.largeur, large.hauteur], [960, 540]);
   assert.deepEqual(rendu.controle.problemes, []);
-  writeFileSync(join(stockage, 'en.json'), JSON.stringify(st.segments.map(() => 'Hello everyone.')));
+  writeFileSync(join(stockage, 'en.json'), JSON.stringify(Array.from({ length: st.segments }, () => 'Hello everyone.')));
   await reussir('traduire', 'demo', '--vers', 'en', '--textes', join(stockage, 'en.json'));
   const traduit = await reussir('rendre', 'demo', '--brouillon', '--sous-titres', 'soustitres/en.json');
   assert.match(traduit.fichier, /demo-1080x1920-en-brouillon\.mp4$/);

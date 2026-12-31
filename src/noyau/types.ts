@@ -13,7 +13,9 @@ export interface Cle { t: number; v: number; courbe?: Courbe }
 export type Effet =
   | 'fondu' | 'zoom' | 'rebond' | 'flou'
   | 'glisser-haut' | 'glisser-bas' | 'glisser-gauche' | 'glisser-droite'
-  | 'balayage-droite' | 'balayage-gauche' | 'balayage-haut' | 'balayage-bas';
+  | 'balayage-droite' | 'balayage-gauche' | 'balayage-haut' | 'balayage-bas'
+  /** Voir docs/EFFETS-MONTAGE.md. « file-* » : panoramique filé, sens du mouvement. */
+  | 'iris' | 'volets' | 'zoom-flou' | 'rotation' | 'glitch' | 'file-gauche' | 'file-droite';
 
 export interface Passage { effet: Effet; duree: number; courbe?: Courbe }
 
@@ -37,6 +39,8 @@ export interface CalqueBase {
   sortie?: Passage;
   /** Mode de fusion CSS : multiply, screen, overlay… */
   fusion?: string;
+  /** Tremblement. `force` : amplitude en fraction du petit côté ; `frequence` en Hz (8) ; `amorti` : extinction par seconde (0). */
+  secousse?: { force: number; frequence?: number; amorti?: number };
 }
 
 /** Point visé dans la source à un instant du calque : zooms dans une vidéo, suivi d'un visage. */
@@ -63,6 +67,17 @@ export interface Boite {
   /** Coins arrondis, en fraction du petit côté du cadre. */
   arrondi?: number;
   etalonnage?: Etalonnage;
+  /** Retourne l'image de gauche à droite. */
+  miroir?: boolean;
+  /** Parts de la source retirées à chaque bord ; `camera` et `cadre` visent ce qui reste. */
+  rogner?: { haut?: number; bas?: number; gauche?: number; droite?: number };
+  /** Découpe en ovale, ou par une image (son alpha, sinon sa luminance) étirée à la taille du média. */
+  masque?: 'ellipse' | { source: string };
+  /** Cadre autour du média, à l'extérieur. */
+  contour?: { couleur: Couleur; epaisseur: number };
+  ombre?: { couleur: Couleur; flou: number; dx?: number; dy?: number };
+  /** Le média est « contenu » et le reste de la boîte est rempli par lui-même, flouté et assombri. */
+  fondFlou?: boolean;
 }
 
 export interface CalqueImage extends CalqueBase, Boite {
@@ -84,6 +99,9 @@ export interface CalqueVideo extends CalqueBase, Boite {
   gain?: number;
   /** Quelqu'un parle dans la vidéo : la musique baisse sous sa voix. */
   parle?: boolean;
+  /** Effet sonore et clés de volume du son de la source : mêmes champs que `filtre` et `cles` d'une piste. Demandent `gain`. */
+  sonFiltre?: FiltreSon;
+  sonCles?: Cle[];
   /** Cadre mobile dans la source : zoom >= 1, x et y = point visé (0 à 1). `t` depuis le début du calque. */
   cadre?: CleCadre[];
 }
@@ -104,14 +122,30 @@ export interface CalqueTexte extends CalqueBase {
   /** Largeur maximale avant retour à la ligne, en fraction du cadre. */
   largeurMax?: number;
   interligne?: number;
-  animation?: 'aucune' | 'mots' | 'lettres' | 'machine';
-  /** Durée entre deux mots ou deux lettres. */
+  animation?: 'aucune' | 'mots' | 'lettres' | 'machine' | 'rebond' | 'flou' | 'vague' | 'surligne';
+  /** Durée entre deux mots ou deux lettres ; pour `surligne`, durée du trait sur une ligne. */
   cadence?: number;
+  /** Les mots ou les lettres repartent en cascade avant la fin du calque. */
+  sortieAnimee?: boolean;
+  /** Couleur des lettres en dégradé sur tout le bloc ; angle en degrés, 0 = de gauche à droite. */
+  degrade?: { angle?: number; couleurs: Couleur[] };
+  lueur?: { couleur: Couleur; rayon: number };
+  /** Mots mis en couleur ; casse et ponctuation ignorées. */
+  accents?: { mots: string[]; couleur: Couleur };
+  /** Ajouté entre les lettres, en fraction du petit côté du cadre. */
+  espacement?: number;
+  /** Couleur du marqueur de l'animation `surligne` ; sous lui le texte prend `accents.couleur`, sinon noir ou blanc. */
+  surligneur?: Couleur;
 }
 
 export interface CalqueForme extends CalqueBase {
   type: 'forme';
-  forme: 'rectangle' | 'ellipse';
+  /** `ligne` et `fleche` vont du milieu gauche au milieu droit de la boîte (orienter avec `rotation`). */
+  forme: 'rectangle' | 'ellipse' | 'ligne' | 'fleche' | 'triangle' | 'etoile' | 'polygone';
+  /** Branches de l'étoile (5) ou côtés du polygone (6). */
+  cotes?: number;
+  /** Part du contour dessinée, de 0 à 1 ; les clés la font se tracer. */
+  trace?: number | Cle[];
   largeur: number;
   hauteur: number;
   arrondi?: number;
@@ -176,6 +210,8 @@ export type Calque = CalqueImage | CalqueVideo | CalqueTexte | CalqueForme | Cal
 
 export type Role = 'voix' | 'musique' | 'ambiance' | 'effet';
 
+export type FiltreSon = 'telephone' | 'radio' | 'etouffe' | 'grotte' | 'echo';
+
 export interface PisteSon {
   id: string;
   role: Role;
@@ -189,10 +225,22 @@ export interface PisteSon {
   fonduEntree?: number;
   fonduSortie?: number;
   boucle?: boolean;
+  /** Volume qui change : dB ajoutés à `gain`, `t` depuis le début de la piste. */
+  cles?: Cle[];
+  /** 0.25 à 4, sans changer la hauteur. `duree` reste le temps passé dans le montage. */
+  vitesse?: number;
+  /** Demi-tons, -24 à 24, sans changer la durée. */
+  hauteur?: number;
+  /** -1 (à gauche) à 1 (à droite). */
+  panoramique?: number;
+  filtre?: FiltreSon;
+  /** Musique et ambiance : part de la baisse sous la voix, 0 à 1. 1 par défaut ; 0 = ne baisse pas. */
+  attenuation?: number;
 }
 
 export interface StyleSousTitres {
-  modele?: 'karaoke' | 'classique' | 'mot';
+  /** Voir docs/SOUS-TITRES.md. `karaoke` par défaut. */
+  modele?: 'karaoke' | 'classique' | 'mot' | 'boite' | 'bandeau' | 'apparition' | 'remplissage' | 'neon';
   police?: string;
   graisse?: number;
   taille?: number;
@@ -203,6 +251,18 @@ export interface StyleSousTitres {
   y?: number;
   majuscules?: boolean;
   motsParLigne?: number;
+  /** Couleur de la pastille (`boite`) ou du cartouche (`bandeau`). */
+  fond?: Couleur;
+  /** Mots ou expressions mis en couleur ; accents et casse ignorés. */
+  accents?: { mots: string[]; couleur: Couleur };
+  /** Arrivée de chaque écran. `bandeau` : fondu par défaut ; les autres : aucune. */
+  entree?: 'aucune' | 'fondu' | 'rebond' | 'montee';
+  /** Un écran trop haut est découpé en plusieurs. `bandeau` : 2 par défaut. */
+  lignesMax?: number;
+  /** Ne laisse pas « de », « le », « et »… en fin d'écran. Oui par défaut sauf pour karaoke, classique et mot. */
+  equilibre?: boolean;
+  /** Passages (secondes du montage) où les sous-titres changent de hauteur. */
+  positions?: { de: number; a: number; y: number }[];
 }
 
 /** Effets sur le cadre entier, après les calques et avant les sous-titres. `t` des clés : depuis le début de la vidéo. */
@@ -218,6 +278,20 @@ export interface Effets {
   };
   /** 0 à 1 : assombrit les bords. */
   vignette?: number | Cle[];
+  /** Tremblement de tout le cadre, légèrement agrandi pour ne pas montrer de bord. */
+  secousse?: { force: number | Cle[]; frequence?: number };
+  /** Étalonnage de tout le cadre (sans `vignette`, qui est au-dessus). */
+  etalonnage?: Etalonnage;
+  /** 0 à 1 : grain de pellicule. */
+  grain?: number | Cle[];
+  /** 0 à 1 : décalage rouge/bleu qui grandit vers les bords. */
+  aberration?: number | Cle[];
+  /** 0 à 1 : variation de lumière d'une image à l'autre. */
+  scintillement?: number | Cle[];
+  /** Voile de couleur (blanc) : `force` de 0 à 1, à donner par clés. */
+  flash?: { force: number | Cle[]; couleur?: Couleur };
+  /** Bandes cinéma : `ratio` largeur/hauteur de l'image visible ; `force` de 0 (absentes) à 1. */
+  bandes?: { ratio: number; force?: number | Cle[]; couleur?: Couleur };
 }
 
 export interface Projet {
@@ -250,6 +324,10 @@ export interface Fiche {
   hauteur?: number;
   graine?: number;
   demande: Record<string, unknown>;
+  /** Défauts connus du média, à regarder avant de s'en servir (modèle 3D en partie deviné). */
+  avertissements?: string[];
+  /** Musique : instant où elle se tait, parfois avant la durée demandée. */
+  finUtile?: number;
   /** Voix : calage des mots, temps relatifs au début du fichier. */
   mots?: Mot[];
   /** Voix : texte dit et langue. */
