@@ -246,6 +246,30 @@ export async function articuler(nom: string, d: DemandeArticulation): Promise<Me
   }));
 }
 
+export interface DemandeAllegement { glb: string; faces?: number; texture?: number; fichier?: string }
+
+/** Copie légère d'un modèle, pour l'afficher en grand nombre ou de loin : moins de triangles, détails recuits en texture. */
+export async function alleger(nom: string, d: DemandeAllegement): Promise<Media> {
+  lireProjet(nom);
+  const glb = existant(nom, d.glb, 'Modèle');
+  const { faces = 8000, texture = 1024 } = d;
+  if (!Number.isInteger(faces) || faces < 100 || faces > 200_000) throw new ErreurRude(`Nombre de faces invalide : ${faces}`, 'Entier de 100 à 200000 (8000 par défaut).');
+  if (![256, 512, 1024, 2048, 4096].includes(texture)) throw new ErreurRude(`Texture invalide : ${texture}`, '256, 512, 1024, 2048 ou 4096 pixels.');
+  const { blender } = lireConfig();
+  if (!existsSync(blender)) throw new ErreurRude(`Blender introuvable : ${blender}`, 'Vérifiez « blender » dans config/rude.json.');
+  const base = d.glb.split('/').pop()!.replace(/\.[^.]+$/, '');
+  return avecVerrou(`allègement ${base}`, () => dansUnDossierProvisoire(async (dossier) => {
+    const debut = Date.now(), demande = join(dossier, 'demande.json'), sortie = join(dossier, 'leger.glb');
+    writeFileSync(demande, JSON.stringify({ glb, sortie, faces, texture }));
+    const { sortie: texte } = await lancer(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '--python', join(RACINE, 'blender/alleger.py'), '--', demande], { delaiMs: 10 * 60_000 });
+    const mesures = JSON.parse(/^rude-resultat:(.*)$/m.exec(texte.toString())![1]!) as Record<string, number>;
+    const { chemin, relatif } = nouveauMedia(nom, d.fichier ?? `${base}-leger`, 'glb');
+    cpSync(sortie, chemin);
+    ecrireFiche(chemin, { fichier: relatif, outil: 'Blender, allègement', cree: new Date().toISOString(), demande: { ...d, texture, ...mesures, secondesDeCalcul: Math.round((Date.now() - debut) / 1000) } });
+    return { source: relatif, chemin };
+  }));
+}
+
 interface Reperes { centre: [number, number, number]; cote: number; bas: number[]; haut: number[] }
 
 /** Face et profil côte à côte, avec une graduation : de quoi lire la position de chaque articulation. */

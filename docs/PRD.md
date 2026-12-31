@@ -49,6 +49,7 @@ Valentin, développeur full-stack et opérateur système. Il parle à Claude Cod
 | F21 | Particules, shaders et fonds animés sur le GPU | oui |
 | F22 | Personnage 3D articulé, animé par des gestes, sur la musique | oui |
 | F23 | Bibliothèque d'éléments validés, réutilisables d'un projet à l'autre | oui |
+| F24 | Modèles 3D dans les scènes three.js, et copies légères pour les foules | oui |
 | F12 | Doublage dans une autre langue avec recalage du montage | plus tard |
 | F13 | Publication sur les plateformes | plus tard, jamais sans accord explicite |
 

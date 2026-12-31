@@ -29,7 +29,7 @@ src/controle/       état de la machine, contrôle du fichier rendu
 python/audio/       environnement isolé : voix, musique, bruitages, calage
 python/trois_d/     environnement isolé : image vers 3D, séparation des membres
 python/rythme/      environnement isolé : tempo, temps, énergie par bande
-blender/            scène 3D animée, pose d'un squelette
+blender/            scène 3D animée, pose d'un squelette, allègement d'un modèle
 natif/              détourage Swift
 polices/            polices libres
 exemples/           modules à copier dans un projet : calques `code`, effets three.js, gestes et squelette

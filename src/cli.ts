@@ -145,6 +145,11 @@ const COMMANDES: Record<string, Commande> = {
       return (await import('./generation/trois_d.ts')).modele3d(nom!, demande as Demande);
     },
   },
+  alleger: {
+    usage: 'alleger <projet> --glb medias/a.glb [--faces 8000] [--texture 1024] [--fichier nom]', aide: 'Copie légère d’un modèle 3D, à afficher en grand nombre ou de loin dans `effet`', args: 1,
+    options: { glb: T, faces: T, texture: T, fichier: T },
+    faire: async ([nom], o) => (await import('./generation/trois_d.ts')).alleger(nom!, sansVide({ glb: requis(o, 'glb'), faces: nombre(o, 'faces'), texture: nombre(o, 'texture'), fichier: texte(o, 'fichier') })),
+  },
   articuler: {
     usage: 'articuler <projet> --glb medias/a.glb [--squelette squelette.json] [--fichier nom]', aide: 'Donne un squelette à un modèle 3D ; sans --squelette : vues graduées pour placer les os', args: 1,
     options: { glb: T, squelette: T, fichier: T },

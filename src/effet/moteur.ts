@@ -24,6 +24,7 @@ const { largeur, hauteur, ips, images, transparent } = d;
 const { adaptateur, fauxCanevas } = await import('./dawn.ts');
 const THREE = await import('three/webgpu');
 const TSL = await import('three/tsl');
+const { clone: cloner } = await import('three/addons/utils/SkeletonUtils.js');
 const { bloom: halo } = await import('three/addons/tsl/display/BloomNode.js');
 
 const gpu = await adaptateur();
@@ -52,6 +53,42 @@ function versTexture(l: number, h: number, dessiner: (ctx: SKRSContext2D) => voi
   t.anisotropy = 8;
   t.needsUpdate = true;
   return t;
+}
+
+/** Modèle .glb, squelette compris. Sans navigateur, c'est Skia qui décode les textures. Un fichier n'est lu qu'une fois. */
+const modeles = new Map<string, Promise<any>>();
+function lireModele(source: string): Promise<any> {
+  const connu = modeles.get(source);
+  if (connu) return connu;
+  const charge = (async () => {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const loader = new GLTFLoader();
+    loader.register((parser: any) => ({
+      name: 'rude-textures',
+      async loadTexture(i: number) {
+        const { textures, images = [], samplers = [] } = parser.json;
+        const image = images[textures[i].source];
+        if (image?.bufferView === undefined) throw new Error(`${source} : seules les textures incluses dans le .glb sont lues`);
+        const lue = await loadImage(Buffer.from(await parser.getDependency('bufferView', image.bufferView)));
+        // glTF compte les lignes depuis le haut : pas de retournement.
+        const t = versTexture(lue.width, lue.height, (x) => { x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(lue, 0, 0); });
+        const s = samplers[textures[i].sampler] ?? {};
+        const bord = (v?: number) => (v === 33071 ? THREE.ClampToEdgeWrapping : v === 33648 ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping);
+        t.wrapS = bord(s.wrapS);
+        t.wrapT = bord(s.wrapT);
+        // GLTFLoader fixe ensuite l'espace de couleur selon l'usage ; il ne touche pas aux autres réglages.
+        t.colorSpace = THREE.NoColorSpace;
+        parser.associations.set(t, { textures: i });
+        return t;
+      },
+    }) as any);
+    const octets = readFileSync(`${d.racine}/${source}`);
+    const { scene } = await loader.parseAsync(octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength) as ArrayBuffer, '');
+    scene.traverse((o: any) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    return scene;
+  })();
+  modeles.set(source, charge);
+  return charge;
 }
 
 /** `n` points tirés dans l'encre d'un texte, centrés, large de 1. Même texte, mêmes points. */
@@ -99,6 +136,7 @@ if (typeof module.creer !== 'function') throw new Error('le module doit exporter
 const e = (await module.creer({
   largeur, hauteur, ips, images, duree: images / ips, transparent, parametres: d.parametres, temps, renderer, sonA: sonDe, pointsDuTexte, additif,
   toile: versTexture,
+  modele: async (source: string) => cloner(await lireModele(source)),
   image: async (source: string) => {
     const i = await loadImage(d.racine + '/' + source);
     return versTexture(i.width, i.height, (x) => x.drawImage(i, 0, 0));

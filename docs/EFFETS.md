@@ -1,6 +1,6 @@
 # Écrire un effet three.js
 
-`rude effet` rend un module JavaScript avec three.js, sur le GPU, sans navigateur. Pour les particules, les shaders, les fonds animés et les habillages transparents. Les modèles `.glb` et le texte 3D restent à `rude scene3d` (Blender).
+`rude effet` rend un module JavaScript avec three.js, sur le GPU, sans navigateur. Pour les particules, les shaders, les fonds animés, les habillages transparents, et les scènes longues avec des modèles `.glb`. Le texte 3D et les gros plans soignés restent à `rude scene3d` (Blender).
 
 ```sh
 # Aperçu de quelques instants : rendus/effet-<nom>.png
@@ -48,6 +48,7 @@ export function creer({ largeur, hauteur, temps, parametres }) {
 | `pointsDuTexte(mot, n, police?)` | `n` points répartis dans les lettres (`Float32Array` x, y, z ; largeur totale 1) ; `\n` pour plusieurs lignes |
 | `toile(l, h, (ctx) => …)` | texture dessinée avec Skia : c'est ainsi qu'on met du texte net |
 | `await image('medias/a.png')` | texture depuis une image du projet |
+| `await modele('medias/a.glb')` | modèle 3D du projet, squelette compris ; chaque appel rend un objet indépendant, qui partage géométrie et matière |
 | `sonA(t)` | son à un autre instant de l'effet ; `undefined` sans `--son` |
 | `renderer` | le `WebGPURenderer` |
 
@@ -65,7 +66,8 @@ Il rend `{ scene, camera }`, et au choix :
 - La courbe de tons (Khronos Neutral) adoucit les extrêmes : un blanc pur sort vers 240, un orange très sombre vire au rouge.
 - Un plan presque noir est signalé par `rude rendre` comme image noire : prévoir une nébuleuse ou des étoiles.
 - Une vidéo dont toutes les images sont identiques est refusée. Une erreur de shader ou de module arrête le rendu et cite le message de three.js.
-- Pas de `.glb` : le chargement des textures demanderait un navigateur.
+- `modele` lit les textures incluses dans le `.glb` seulement. Les animations du fichier sont ignorées : anime l'objet ou ses os dans `poser`.
+- Un modèle fait 160 000 triangles. Pour l'afficher en grand nombre ou de loin : `rude alleger`, puis `THREE.InstancedMesh` avec sa géométrie et sa matière.
 
 ## Exemples
 

@@ -12,6 +12,8 @@ after(() => rmSync(dossier, { recursive: true, force: true }));
 
 const { effet, effetInstalle, preparerEffet } = await import('../src/generation/effet.ts');
 const { creerProjet, dossierDe } = await import('../src/noyau/projet.ts');
+const { alleger } = await import('../src/generation/trois_d.ts');
+const { lireConfig } = await import('../src/noyau/config.ts');
 const { sonder } = await import('../src/noyau/processus.ts');
 
 // Rendu réel : il faut un Mac avec three.js et webgpu installés.
@@ -97,4 +99,49 @@ test('l’exemple de particules se rend, et une image ne dépend pas des précé
   }
   assert.ok(ecart <= 2, `écart ${ecart}`);
   assert.ok(somme > 0);
+});
+
+/** Plaque de 1 x 1 face à +z, texture incluse : moitié haute rouge, moitié basse verte. */
+async function plaque(chemin: string) {
+  const c = createCanvas(64, 64), x = c.getContext('2d');
+  x.fillStyle = '#ff0000'; x.fillRect(0, 0, 64, 32);
+  x.fillStyle = '#00ff00'; x.fillRect(0, 32, 64, 32);
+  const nombres = new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0]);
+  const faces = new Uint16Array([0, 1, 2, 0, 2, 3]), png = await c.encode('png');
+  const bin = Buffer.concat([Buffer.from(nombres.buffer), Buffer.from(faces.buffer), png, Buffer.alloc((4 - (png.length % 4)) % 4)]);
+  const json = JSON.stringify({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }], textures: [{ source: 0 }], images: [{ bufferView: 2, mimeType: 'image/png' }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 4, type: 'VEC3', min: [-0.5, -0.5, 0], max: [0.5, 0.5, 0] }, { bufferView: 0, byteOffset: 48, componentType: 5126, count: 4, type: 'VEC3' },
+      { bufferView: 0, byteOffset: 96, componentType: 5126, count: 4, type: 'VEC2' }, { bufferView: 1, componentType: 5123, count: 6, type: 'SCALAR' },
+    ],
+    bufferViews: [{ buffer: 0, byteLength: 128 }, { buffer: 0, byteOffset: 128, byteLength: 12 }, { buffer: 0, byteOffset: 140, byteLength: png.length }], buffers: [{ byteLength: bin.length }],
+  });
+  const texte = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4)), mot = (...n: number[]) => Buffer.from(new Uint32Array(n).buffer);
+  writeFileSync(chemin, Buffer.concat([mot(0x46546c67, 2, 28 + texte.length + bin.length, texte.length, 0x4e4f534a), texte, mot(bin.length, 0x004e4942), bin]));
+}
+ecrire('modele.mjs', `import * as THREE from 'three/webgpu';
+export async function creer({ modele, parametres, largeur, hauteur }) {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, largeur / hauteur, 0.1, 10); camera.position.z = 1.5;
+  const [a, b] = [await modele(parametres.glb), await modele(parametres.glb)]; if (a === b) throw new Error('même objet');
+  scene.add(a, new THREE.HemisphereLight('#ffffff', '#ffffff', 3)); return { scene, camera };
+}`);
+const hautRouge = async (glb: string) => {
+  const lire = await pixels((await effet('e', { ...petit, script: 'modele.mjs', duree: 1, instants: [0], parametres: { glb } }) as { fichier: string }).fichier);
+  const [haut, bas] = [lire(90, 120), lire(90, 200)];
+  assert.ok(haut[0]! > 150 && haut[1]! < 100, `haut : ${haut}`);
+  assert.ok(bas[1]! > 150 && bas[0]! < 100, `bas : ${bas}`);
+};
+
+test('un modèle .glb garde sa texture, à l’endroit', { skip: sansGpu }, async () => {
+  await plaque(join(dossierDe('e'), 'medias/plaque.glb'));
+  await hautRouge('medias/plaque.glb');
+});
+
+test('alléger recuit la couleur au même endroit', { skip: sansGpu || (existsSync(lireConfig().blender) ? false : 'Blender absent') }, async () => {
+  await plaque(join(dossierDe('e'), 'medias/plaque2.glb'));
+  await assert.rejects(alleger('e', { glb: 'medias/plaque2.glb', faces: 3 }), /Nombre de faces/);
+  await hautRouge((await alleger('e', { glb: 'medias/plaque2.glb', faces: 100, texture: 256 })).source);
 });
