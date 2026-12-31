@@ -73,7 +73,6 @@ Il rend `{ scene, camera }`, et au choix :
 
 - `exemples/particules.mjs` : point, explosion, galaxie, mot ; paramètres décrits en tête du fichier.
 - `exemples/decor.mjs` : aurore et sol de points qui réagit aux graves et aux temps.
-- `projets/demo-effets/` : la démo complète, avec voix, musique, renard Blender par-dessus le décor et sous-titres.
 
 ## Mesures (Mac mini M6, 1080x1920, 30 i/s)
 

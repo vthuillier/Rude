@@ -42,10 +42,10 @@
 - [x] A2 Bloom et vignette sur tout le cadre
 - [x] A3 anime.js dans les calques `code` (`rude/anime`)
 - [x] A4 Prototype three.js comparé à Blender (`prototypes/three/`)
-- [x] A5 Démo qui réunit les quatre (`projets/demo-rythme`)
+- [x] A5 Démo qui réunit les quatre
 - [x] A6 `rude effet` : three.js pour particules, shaders et fonds, avec transparence et écoute du son
-- [x] A7 Démo `projets/demo-effets` : galaxie, mot en particules, renard Blender sur décor réactif
-- [x] A8 `rude articuler` et `scene3d --gestes` : personnage 3D animé sur la musique (`projets/demo-renard`)
+- [x] A7 Démo des effets : galaxie, mot en particules, renard Blender sur décor réactif
+- [x] A8 `rude articuler` et `scene3d --gestes` : personnage 3D animé sur la musique
 
 ## Lot 5 : réutiliser et vérifier (31/12/2026)
 - [x] R1 Bibliothèque : `rude ranger`, `bibliotheque`, `prendre`
@@ -79,7 +79,7 @@ Constats sur `lemon-tree` : textures peintes par IA ratées par endroits, une se
 ## À vérifier
 - [ ] Règle de vérification : l'éprouver sur une vraie génération de chaque type
 - [ ] `rude articuler` sur un autre personnage que le renard (autres proportions, bras écartés)
-- [ ] Calage sur la musique : regarder et écouter `demo-rythme` et `demo-effets` ; essayer un morceau au tempo irrégulier
+- [ ] Calage sur la musique : essayer un morceau au tempo irrégulier
 - [ ] `rude rythme` sur un son très long : mémoire proportionnelle à la durée (1,4 à 1,8 Go pour 10 min)
 - [ ] Voix françaises : écoute par Valentin (la mesure ne détecte pas un accent léger)
 - [ ] Voix imitées de corpus publics : décider si la règle « pas de voix clonée » de `CLAUDE.md` les autorise, avec crédit CC BY

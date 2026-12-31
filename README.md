@@ -23,7 +23,7 @@ réunis dans une seule commande pilotée par Claude Code.
 
 ## Démos
 
-Quatre extraits de vidéos produites par Rude. Leurs montages sont dans [`projets/`](projets).
+Quatre extraits de vidéos produites par Rude.
 
 <table>
   <tr>
@@ -33,10 +33,10 @@ Quatre extraits de vidéos produites par Rude. Leurs montages sont dans [`projet
     <td width="25%"><img src="docs/images/rythme.webp" alt="Une galaxie de particules et un titre animés en rythme" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><b>Tout le studio</b><br><a href="projets/demo"><code>demo</code></a></td>
-    <td align="center"><b>Effets 3D</b><br><a href="projets/demo-effets"><code>demo-effets</code></a></td>
-    <td align="center"><b>Personnage animé</b><br><a href="projets/demo-renard"><code>demo-renard</code></a></td>
-    <td align="center"><b>Calé sur la musique</b><br><a href="projets/demo-rythme"><code>demo-rythme</code></a></td>
+    <td align="center"><b>Tout le studio</b></td>
+    <td align="center"><b>Effets 3D</b></td>
+    <td align="center"><b>Personnage animé</b></td>
+    <td align="center"><b>Calé sur la musique</b></td>
   </tr>
 </table>
 
@@ -125,7 +125,7 @@ Les modèles de génération et le rendu tournent sur le Mac. Claude Code, lui, 
 ./bin/rude rythme <projet> --son medias/musique.wav
 ```
 
-Donne le tempo, les temps et l'énergie du son ; les calques `code` s'animent dessus. Exemples : [`projets/demo-rythme/`](projets/demo-rythme) et [`exemples/cascade.mjs`](exemples/cascade.mjs). Champs `effets` (bloom, vignette) et `son` : [`src/noyau/types.ts`](src/noyau/types.ts).
+Donne le tempo, les temps et l'énergie du son ; les calques `code` s'animent dessus. Exemple : [`exemples/cascade.mjs`](exemples/cascade.mjs). Champs `effets` (bloom, vignette) et `son` : [`src/noyau/types.ts`](src/noyau/types.ts).
 
 </details>
 

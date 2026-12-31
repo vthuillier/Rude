@@ -1,6 +1,6 @@
 # Personnages 3D animés
 
-Un modèle de `rude modele3d` est une statue d'un seul bloc. `rude articuler` lui donne un squelette ; `rude scene3d --gestes` le fait bouger. Démo : `projets/demo-renard/`.
+Un modèle de `rude modele3d` est une statue d'un seul bloc. `rude articuler` lui donne un squelette ; `rude scene3d --gestes` le fait bouger.
 
 ## 1. Placer les os
 
