@@ -18,25 +18,26 @@ Valentin ─▶ Claude Code ─▶ rude (Node 26) ─┬─ generation/ ─▶ A
 bin/rude            lanceur
 config/rude.json    chemins, modèles, formats
 src/cli.ts          commandes ; résultat en JSON sur stdout, progression sur stderr
-src/noyau/          types, configuration, projets, bibliothèque, validation, processus, verrou
-src/rendu/          moteur d'images, texte, animations, effets, mixage, encodage
-src/montage/        rushes : import, analyse, coupe, nettoyage ; rythme d'un son
-src/generation/     images, clips, 3D, voix, musique, bruitages
+src/noyau/          types, configuration, projets, bibliothèque, validation, processus, verrou, historique, chronologie
+src/rendu/          moteur d'images, texte, animations, effets, habillage, mixage, encodage, exports
+src/montage/        rushes : import, analyse, coupe, nettoyage, repérage, montage sur musique, stabilisation ; rythme et forme d'onde d'un son
+src/generation/     images, clips, 3D, voix, musique, bruitages (modèle ou synthèse)
 src/effet/          moteur three.js de `rude effet`
-src/langue/         transcription, sous-titres, traduction
+src/langue/         transcription, sous-titres (correction, relecture, import, export, chapitres), traduction
 src/capture/        OBS
-src/controle/       état de la machine, contrôle du fichier rendu
+src/controle/       état de la machine, contrôle du fichier rendu, vérification du projet, planches d'une vidéo
 python/audio/       environnement isolé : voix, musique, bruitages, calage
 python/trois_d/     environnement isolé : image vers 3D, séparation des membres
 python/rythme/      environnement isolé : tempo, temps, énergie par bande
 blender/            scène 3D animée, pose d'un squelette, allègement d'un modèle
-natif/              détourage Swift
+natif/              outils Swift (Apple Vision) : détourage, visages, redressement, stabilisation, saillance
 polices/            polices libres
-exemples/           modules à copier dans un projet : calques `code`, effets three.js, gestes et squelette
+docs/               guides d'usage et notes du projet
+exemples/           à copier dans un projet : calques `code`, habillage, effets three.js, gestes et squelette
 atelier/            sous-module Atelier : images et clips, si `../atelier` n'existe pas
 prototypes/         essais isolés, hors de `rude`
 test/               tests, stockage temporaire
-projets/<nom>/      projet.json, medias/, soustitres/, rendus/
+projets/<nom>/      projet.json, medias/, originaux/, analyses/, montages/, soustitres/, rendus/, .historique/
 bibliotheque/<nom>/ element.json et fichiers d'un élément réutilisable, hors de git
 modeles/, outils/, .cache/   lourds, hors de git
 ```
@@ -52,6 +53,17 @@ modeles/, outils/, .cache/   lourds, hors de git
 
 ## Dépendances entre modules
 
-`cli` dépend de tout ; `rendu`, `generation`, `langue`, `capture` et `controle` ne dépendent que de `noyau`. Exceptions : `rendu` et `generation/effet.ts` lisent les analyses de rythme par `montage/rythme.ts` ; `effet/` reprend de `rendu` les polices, `sonA` et l'alias `rude/anime`.
+`cli` dépend de tout. La règle : un dossier dépend de `noyau`. Les exceptions :
+
+| Qui | Reprend | Pour |
+|---|---|---|
+| `rendu`, `generation` | `montage/rythme.ts` | les analyses de rythme |
+| `rendu/exporter.ts` | `controle/controle.ts` | contrôler chaque sortie |
+| `controle/verifier.ts`, `regarder.ts` | `rendu` | préparer la scène, mesurer textes et sous-titres |
+| `controle/docteur.ts` | `generation`, `capture` | dire ce qui est installé |
+| `noyau/chronologie.ts` | `rendu/polices.ts` | dessiner la ligne de temps |
+| `langue` | `rendu/soustitres.ts` | export ASS, comparaison des mots |
+| `montage` | `rendu`, `langue`, `generation/detourage-video.ts` | polices, cadrage, mots, outils natifs |
+| `effet/`, `generation/gestes.ts` | `rendu` | polices et `sonA` |
 
 Les modules des calques `code` importent anime.js par `rude/anime`, résolu par `src/rendu/alias.ts`. `infos.son` est calculé à chaque image depuis l'analyse et l'instant, sans état : le rendu reste reproductible. Le même alias donne `rude/infographie` (`src/rendu/infographie.ts`) : cartes, icônes, fenêtres et caméra en 2,5D, guide dans `INFOGRAPHIE.md`. `rude rendre` ne lance jamais l'analyse ; il s'arrête avec la commande à lancer si elle manque ou si le son a changé.

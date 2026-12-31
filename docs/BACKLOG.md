@@ -63,7 +63,7 @@ But : le style de la chaîne « Développeur Libre » : visage, cartes, icônes 
 - [ ] E6 Série d'icônes d'un même style, détourées et vérifiées, à ranger dans la bibliothèque après accord de Valentin
 - [x] E7 Essai de 19 s avec voix, validé par Valentin, et `docs/INFOGRAPHIE.md`
 - [ ] E8 Essai sur un vrai rush de Valentin
-- [ ] E9 Essai : cartes vides avant leur mot (8,3 s et 15,1 s), ampoule terne, sujets un peu petits ; fond du panneau trop noir
+- [x] E9 Exemple `exemples/infographie.mjs` corrigé : cartes vides avant leur mot, fond trop noir (fond éclairci dans l'exemple seulement). Conseils de lisibilité dans `INFOGRAPHIE.md`
 - [x] E10 Transcription : une phrase qui contient « sous-titrer » ou « abonnez-vous » n'est plus effacée
 
 ## Lot 7 : 3D avec personnages (31/12/2026)
@@ -72,26 +72,44 @@ Constats sur `lemon-tree` : textures peintes par IA ratées par endroits, une se
 - [x] P0 Unreal 5.9, Xcode 27.3 et cache sur le disque externe ; script Python lancé sans interface
 - [ ] P2 Mouvements capturés (marche, course, danse) reportés sur nos squelettes, pieds qui ne glissent pas
 - [ ] P3 Matières par zone : brillance et relief distincts pour le tissu, le métal, le caoutchouc
-- [ ] P4 Refuser un modèle dont trop de surface n'a jamais été vue (voiture de `lemon-tree` : 59 %)
-- [ ] P5 `rude effet` : relief des modèles allégés conservé, 32 à 48 sous-images, ombres de contact
+- [x] P4 Signaler un modèle dont plus de 40 % de la surface n'a jamais été vue (avertissement, pas de refus)
+- [x] P5 `rude effet` : relief des modèles allégés conservé, `--echantillons` jusqu'à 64, ombres de contact
 - [ ] P6 Refaire trois plans de `lemon-tree` (voiture, chambre, foule) et comparer
 
+## Lot 8 : outils paufinés (31/12/2026)
+- [x] Image : nouveaux passages, secousse, incrustation, habillage des textes, formes tracées, effets de cadre
+- [x] Sous-titres : cinq modèles, import SRT et VTT, correction, relecture, chapitres, export ASS et texte
+- [x] Son : réglages par piste, `sfx`, `ponctuer`, `ondes`, `mesurer` ; mixage redevenu reproductible
+- [x] Habillage : `rude:habillage/<nom>` et blocs composés de l'infographie
+- [x] Montage sans paroles : `reperer`, `monter-musique`, `stabiliser`, `ameliorer`, `accelerer`, fondus d'`assembler`
+- [x] Contrôle : conseils de `verifier`, `regarder`, `chronologie`, `historique`, `revenir`, `decaler`, `dupliquer`
+- [x] Sorties : qualités et codecs, transparence, `decliner`, `vignette`, `gif`, `extraire`, `apercu --auto`
+- [x] Fiabilité et 3D : verrou en file, rythme par blocs, avertissements de `modele3d`, flou et ombres d'`effet`, nouveaux exemples
+
 ## À vérifier
+- [ ] E9, reste : ampoule terne et sujets petits de l'exemple, non revérifiés ici
+- [ ] Habillage : la barre de progression n'est pas détectée sur les cartons plein cadre
+- [ ] Miniature : le texte mord un peu sur le sujet quand une image portrait est recadrée en horizontal
+- [ ] Écoute humaine : bruitages `sfx` et `ponctuer`, filtres, `vitesse`, `hauteur`, son étiré par `accelerer`
+- [ ] Export ASS : jamais affiché (le ffmpeg installé n'a pas libass)
+- [ ] Passages, filé et glitch : à juger en mouvement par Valentin
+- [ ] `stabiliser` : essayé sur une vidéo fabriquée ; aucun gain sur le rush de jet-ski
+- [ ] Anciens modèles `*-leger.glb` : à refaire avec `rude alleger` (tangentes)
 - [ ] Règle de vérification : l'éprouver sur une vraie génération de chaque type
 - [ ] `rude articuler` sur un autre personnage que le renard (autres proportions, bras écartés)
 - [ ] Calage sur la musique : essayer un morceau au tempo irrégulier
-- [ ] `rude rythme` sur un son très long : mémoire proportionnelle à la durée (1,4 à 1,8 Go pour 10 min)
+- [x] `rude rythme` sur un son très long : analyse par blocs (10 min : 439 Mo au lieu de 1,37 Go)
 - [ ] Voix françaises : écoute par Valentin (la mesure ne détecte pas un accent léger)
 - [ ] Voix imitées de corpus publics : décider si la règle « pas de voix clonée » de `CLAUDE.md` les autorise, avec crédit CC BY
 - [ ] Vraie vidéo HDR et vraie vidéo filmée à la verticale (essais fabriqués seulement)
 - [ ] Détourage vidéo d'une vraie personne qui bouge
 - [ ] Relancer le test des clips (`npm run pipeline -- --clip`) depuis les changements du lot 3
-- [ ] `scripts/installer.sh` : jamais exécuté en entier
+- [ ] `scripts/installer.sh` : corrigé, mais jamais exécuté en entier sur une machine vierge
 
 ## Plus tard
 - [ ] Personnages : clignement des yeux et bouche calée sur la voix
 - [ ] Suivi du cadre sur deux visages (`cadreVisage` ne suit que le principal ; décalage réglé à la main dans `rush-tel`)
 - [ ] 3D : gros plans plus nets, calcul plus court que 15 à 25 min
-- [ ] Verrou : servir les demandes dans leur ordre d'arrivée
+- [x] Verrou : servir les demandes dans leur ordre d'arrivée
 - [ ] Doublage avec recalage du montage
 - [ ] Publication, avec accord explicite

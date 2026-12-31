@@ -45,5 +45,28 @@ Règle : à choix multiples, le plus simple l'emporte, avec la raison.
 | HDR vers SDR | Table `.cube` calculée dans `src/montage/couleurs.ts` | Le ffmpeg installé n'a ni zscale ni libplacebo ; correct et sans dépendance | Outil Swift AVFoundation, ffmpeg recompilé |
 | Paroles d'un rush | whisper passage par passage, puis Qwen3-ForcedAligner ; « euh » effacés retrouvés au son | Les reprises ne sont pas fusionnées, les mots sont calés pour couper | whisper seul (temps imprécis) |
 | Débruitage de la voix | MossFormer2 48 kHz, repli ffmpeg `afftdn` | Apache 2.0, sans compte, déjà pris en charge par mlx-audio | DeepFilterNet3 (gardé comme option, MIT) |
+| Nouveaux champs de `projet.json` | Tous facultatifs ; les anciens modèles de sous-titres sont rendus au pixel près | Un projet existant doit donner la même vidéo | Changer les valeurs par défaut |
+| Hasard au rendu | `hasard()` de `rendu/animation.ts`, traînées en 4 passes doublées | Même image à chaque rendu | `Math.random` |
+| Fond flou, ombre, contour | `fondFlou` implique contenir ; l'ombre suit la transparence, le contour suit le cadre | Un personnage détouré garde son ombre | Contour autour de la transparence |
+| Sous-titres trop hauts | `lignesMax` découpe l'écran en plusieurs ; la pastille saute d'une ligne à l'autre | La taille du texte reste constante | Rétrécir le texte |
+| Correction de sous-titres | `corriger` garde une copie `-avant` | On peut revenir en arrière | Écraser |
+| Habillage | Modules internes `rude:habillage/<nom>` réglés par `parametres`, vérifiés avant le rendu | Rien à écrire ni à copier dans le projet | Des modules à copier ; une loupe (un calque `code` ne lit pas ce qui est dessous) |
+| Bruitages de montage | Synthèse en TypeScript, identique à graine égale ; `attenuation` règle le taux du compresseur | Instantané, sans modèle | Générer chaque bruit avec Stable Audio |
+| Fin du mixage | 10 s de silence ajoutées avant la compression sous la voix, puis recoupées | `sidechaincompress` perdait sa fin de tampon : mixage non reproductible, musique perdue |  |
+| Conseils de `verifier` | Ils signalent sans bloquer | Un choix voulu ne doit pas arrêter le montage | Refuser le projet |
+| Historique de `projet.json` | Instantané pris par les commandes (`verifier`, `apercu`, `rendre`, `decliner`, écritures de `rude`) | Claude écrit le fichier à la main ; lire ne doit rien écrire | Instantané à chaque lecture |
+| Clignotements | Grille 16 x 9, règle WCAG | Un éclair local compte aussi | Moyenne de l'image entière |
+| Repérage des moments | Une passe à 8 images/s en 384 px, mesurée en TypeScript | Rapide, sans modèle ; la planche décide | Modèle de jugement |
+| Stabilisation | Apple Vision mesure, la trajectoire est lissée | Intégré à macOS | Filtre `deshake` |
+| Son en vitesse variable | Étirement écrit pour Rude | `atempo` piloté donnait une durée fausse | `atempo` |
+| Verrou | Des tickets donnent l'ordre d'arrivée ; `verrou.json` reste la seule exclusion | Premier arrivé, premier servi | Un serveur d'attente |
+| Rythme d'un son long | Analyse par blocs, résultats équivalents | Pour 10 min : 1,37 Go avant, 439 Mo après |  |
+| Modèle 3D peu vu | Signaler quand plus de 40 % de la surface n'a jamais été vue, sans refuser | Claude regarde et décide | Refuser le modèle |
+| Flou de mouvement et relief | `--echantillons` moyenne en lumière linéaire ; `alleger` exporte les tangentes | Flou juste ; le relief recuit se lit dans `effet` |  |
+| Rendu | Son mixé pendant le dessin ; transparent = ProRes 4444 | Gain mesuré sur deux montages, sans toucher à l'image | Segments rendus en parallèle : x264 occupe déjà les cœurs |
+| Saut dans une vidéo | Même origine que la lecture continue, puis un nombre entier de secondes | `apercu` et `--de` montrent les images du rendu complet (187 sauts faux sur 480 avant, 0 après) | Saut direct à l'instant voulu |
+| Repérage des moments | Les gens avant le paysage (visages vus par Apple Vision) ; variété jugée sur la place des tons chauds | Le paysage seul fait un souvenir pauvre | Juger sur la clarté seule |
+| Analyse d'une voix générée | `analyser` rend `ecartsTexte` et ne réécrit jamais la fiche | Le texte voulu et le calage de la voix font foi, la transcription se trompe | Remplacer la fiche par la transcription |
+| Verrou et tickets périmés | Un ticket sans signe de vie depuis 30 s est retiré ; un verrou illisible depuis 10 s est repris ; l'heure de démarrage du processus est comparée | Après un redémarrage, un pid peut être celui d'un autre programme | Se fier au pid seul |
 
 **Licence à connaître** : Stable Audio 3 est sous Stability AI Community License (usage commercial soumis à un plafond de revenus). À relire avant un usage commercial important.

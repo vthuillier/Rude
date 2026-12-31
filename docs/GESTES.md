@@ -43,6 +43,16 @@ export function pose({ t, p, duree, image, parametres, son }) {
 - `son` : comme dans les calques `code`, avec `--son <id de piste>` (déjà passée par `rude rythme`) et `--debut`, seconde du montage où le plan commence.
 - Le résultat dépend seulement des `infos` : pas de hasard, pas d'état gardé.
 
+### Gestes prêts
+
+Essayés sur le personnage en ciré ; os communs seulement (sans oreilles ni queue). Paramètres en tête de fichier.
+
+| Module | Geste | Paramètres utiles |
+|---|---|---|
+| `exemples/geste-saluer.mjs` | salue de la main | `bras`, `debut`, `fin` |
+| `exemples/geste-marcher.mjs` | marche sur place ; avec `--son`, un pas par temps | `cadence`, `hauteur`, `elan` |
+| `exemples/geste-pointer.mjs` | désigne quelque chose à côté et le regarde | `bras`, `hauteur` (degrés), `debut`, `fin` |
+
 ## 3. Regarder, puis rendre
 
 ```sh

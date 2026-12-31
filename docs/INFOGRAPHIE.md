@@ -88,12 +88,38 @@ Communes : `id, x, y, profondeur, echelle, rotation, opacite, flou, debut, fin, 
 - `cascade(elements, { debut, pas })` décale une série. `theme` change les couleurs et la police.
 - Une clé inconnue ou un nombre invalide arrête le rendu avec un message.
 
+## Blocs composés
+
+Des éléments comme les autres (clés communes, `etats`, enfants d'une carte), qui se mettent en page seuls. Valeurs d'exemple :
+
+| `type` | Clés propres (défaut) | Exemple |
+|---|---|---|
+| `barres` | `valeurs, etiquettes, l (760), h (440), avancement, enAvant` (rang dès 1)`, max, decimales, avant, apres, couleur` | `{"type":"barres","valeurs":[12,45,87],"etiquettes":["2024","2025","2026"],"enAvant":3,"apres":" k"}` |
+| `courbe` | `valeurs, etiquettes, l (820), h (440), avancement, min, max, decimales, avant, apres, couleur` | `{"type":"courbe","valeurs":[3,8,6,22,41],"apres":" %"}` |
+| `anneau` | `valeur` (0 à 1) ou `parts` `[{nom, valeur, couleur?}]`, `texte, taille (380), epaisseur, avancement` | `{"type":"anneau","valeur":0.73,"texte":"terminé"}` |
+| `code` | `code, langage` (`js ts python shell json`)`, titre, l (940), taille (32), frappe, enAvant` (lignes)`, actif` | `{"type":"code","langage":"ts","code":"const a = 1;","frappe":30,"enAvant":[1]}` |
+| `terminal` | `lignes` (`"$ …"` : commande tapée ; sinon sortie ; ou `{texte, t, couleur}`)`, titre, l (940), taille (30), frappe (28), invite` | `{"type":"terminal","lignes":["$ rude rendre demo","Terminé en 12 s"]}` |
+| `bulles` | `messages` `[{texte, cote: "gauche"\|"droite", t?}]`, `l (680), h, taille (36), pas (1.3), points` | `{"type":"bulles","messages":[{"texte":"Prêt ?","cote":"droite"},{"texte":"Oui !"}]}` |
+| `telephone` | `h (900), l, source, style, enfants` | `{"type":"telephone","source":"medias/capture.png"}` |
+| `navigateur` | `l (1100), h (700), url, source, style, enfants` | `{"type":"navigateur","url":"rude.local","enfants":[{"type":"texte","texte":"Accueil"}]}` |
+| `chronologie` | `etapes` (noms ou `{nom, detail, date}`)`, verticale, l (1500), h, avancement, temps` | `{"type":"chronologie","etapes":["Tourner","Monter","Publier"]}` |
+| `tableau` | `colonnes, lignes` (`true`/`false` → coche, croix)`, l (1000), taille, enAvant` (colonne dès 1)`, pas, temps, style` | `{"type":"tableau","colonnes":["","Rude"],"lignes":[["Gratuit",true]],"enAvant":2}` |
+| `liste` | `items, numeros, l (860), taille (46), pas (0.6), temps, couleur` | `{"type":"liste","numeros":true,"items":["Filmer","Publier"]}` |
+| `citation` | `texte, auteur, role, l (920), taille (54)` | `{"type":"citation","texte":"Choisir ce qui reste.","auteur":"Valentin"}` |
+
+- `barres`, `courbe`, `anneau`, `chronologie` se dessinent seuls à partir de `debut`. Donner `avancement` (0 à 1) ou l'animer dans `etats` pour régler soi-même.
+- `temps` (secondes, comme `t` des états) cale chaque ligne de `liste` et `tableau`, chaque étape de `chronologie`, sur la voix : `temps: [mot('couper'), mot('illustrer')]`. Même rôle : `t` des `messages` et des `lignes` de terminal.
+- `code` (avec `frappe`), `terminal`, `tableau` grandissent avec leur contenu, ancrés en haut. `enAvant` de `code` s'allume à la fin de la frappe, ou selon `etats: [{ t, actif: 1 }]`.
+- Une ligne de code trop longue réduit toute la police : couper les lignes au-delà de 50 caractères en vertical.
+- `telephone`, `navigateur` : les `enfants` sont placés par rapport au centre de l'écran et rognés. `source` est une image (couvre l'écran).
+- En 9:16, `chronologie` prend `verticale: true` ; les blocs larges se réduisent par `echelle` (largeur utile : 1000 unités).
+- Exemple : `exemples/habillage-blocs.mjs`. Pour un titre, un bandeau, un écran de fin sans module : `docs/HABILLAGE.md`.
+
 ## Caler sur les mots
 
 - `quand(import.meta.url, 'medias/voix.wav.json')` rend `mot('idées', { n, apres, decalage })`, en secondes. Il accepte une fiche de voix ou des sous-titres. Un mot introuvable arrête le rendu et propose les mots proches.
 - Les temps de l'infographie comptent depuis le début du calque : si le calque ne commence pas à 0, passer `{ origine: debutDuCalque }` à `quand`.
 - Mot répété (« vidéos ») : `apres: mot('moins')`.
-- Ne pas lancer `rude analyser` sur une voix générée tant que le défaut qui efface son calage n'est pas corrigé.
 - Écran vide pendant un trajet : montrer des emplacements estompés (`opacite: 0.5`) dès l'arrivée, puis leur contenu au mot (`debut` sur les enfants, état `opacite: 1` sur la carte).
 - `apparait` est lisible environ 0,1 s après `debut`. Pour une première image non vide, donner au premier élément un `debut` négatif (`mot('monter') - 0.3`).
 - Vérifier : `rude apercu` à chaque mot + 0,15 s. Un élément à l'heure mais hors champ ne compte pas.
@@ -129,6 +155,12 @@ Une par image, avec le même prompt commun, puis détourage :
 - Regarder chaque résultat, sur fond sombre : il peut rester un liseré clair (c'est le cas de ce réveil), et « no text » n'empêche pas les chiffres d'un cadran.
 - Le détourage supprime les morceaux détachés : préférer un objet d'un seul tenant.
 - Une icône sombre disparaît sur une tuile sombre : la mettre dans une `carte` `style: 'claire'`.
+
+## Lisibilité
+
+- Sujets : sur un écran de téléphone, un élément principal fait au moins 700 unités de large ; zoom de caméra 1.05 à 1.15 sur la scène du moment.
+- Pas de carte vide avant son mot : la faire arriver à son mot (`debut`), ou lui donner tout de suite son titre.
+- Fond : le bleu nuit par défaut paraît noir après encodage. Pour l'éclaircir : `theme: { fond: ['#1a3563', '#0a1630'] }` (le défaut ne change pas, pour les vidéos existantes).
 
 ## Pièges
 
