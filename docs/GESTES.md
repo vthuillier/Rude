@@ -56,5 +56,6 @@ export function pose({ t, p, duree, image, parametres, son }) {
 
 - Essayé sur un seul personnage, debout, bras le long du corps.
 - Bras levé à 90° et coude plié à 50° : plis propres. Au-delà, regarde de près.
+- La coupe retire les miettes de maillage et rebouche les trous. Sur stderr, `nettoyage : … bords ouverts 12 -> 0` : s'il en reste, regarde de près la jonction des membres.
 - Les zones cachées avant (dessous de bras, flancs) sont rebouchées en couleur unie.
 - Visage figé : ni clignement, ni bouche.

@@ -70,6 +70,27 @@ def vues(objet, dossier):
     print("rude-resultat:" + json.dumps({"centre": list(centre), "cote": cote, "bas": bas.tolist(), "haut": haut.tolist()}))
 
 
+def contour(arete):
+    """Arêtes et sommets du trou que borde cette arête. En chaque sommet, on tourne de face en face jusqu'au bord suivant."""
+    depart = l = arete.link_loops[0]
+    aretes, sommets = [], []
+    while len(aretes) < 100_000:
+        aretes.append(l.edge)
+        sommets.append(l.vert)
+        pivot = l.link_loop_next.vert
+        l = l.link_loop_next
+        for _ in range(200):
+            if len(l.edge.link_faces) == 1:
+                break
+            voisin = l.link_loop_radial_next
+            l = voisin.link_loop_next if voisin.vert is not pivot else voisin
+        else:
+            return aretes, None
+        if l is depart:
+            return aretes, sommets
+    return aretes, None
+
+
 def separer(bm, numeros, uv):
     """Décolle chaque membre le long de son sillon et referme les deux trous."""
     partie, bouchon = bm.faces.layers.int["partie"], bm.faces.layers.int["bouchon"]
@@ -97,13 +118,27 @@ def separer(bm, numeros, uv):
             while lot:
                 e = lot.pop()
                 teinte = e.link_faces[0].loops[0][uv].uv.copy()
-                boucle = [e.verts[0], e.verts[1]]
-                while suite := next((x for x in lot if boucle[-1] in x.verts), None):
-                    lot.discard(suite)
-                    v = suite.other_vert(boucle[-1])
-                    if v is boucle[0]:
-                        break
-                    boucle.append(v)
+                aretes, boucle = contour(e)
+                if not boucle:
+                    # Maillage mal formé à cet endroit : le trou est fermé en éventail, sans suivre son contour.
+                    aretes, pile = {e}, [e]
+                    while pile:
+                        a = pile.pop()
+                        for v in a.verts:
+                            for x in v.link_edges:
+                                if x in lot and x not in aretes:
+                                    aretes.add(x)
+                                    pile.append(x)
+                    lot -= aretes
+                    bouts = {v for a in aretes for v in a.verts}
+                    fond = bm.verts.new(sum((v.co for v in bouts), Vector()) / len(bouts))
+                    for a in aretes:
+                        f = bm.faces.new((*a.verts, fond))
+                        f[partie], f[bouchon] = numero if membre else 0, 1
+                        for l in f.loops:
+                            l[uv].uv = teinte
+                    continue
+                lot.difference_update(aretes)
                 if len(boucle) < 3:
                     continue
                 centre = sum((v.co for v in boucle), Vector()) / len(boucle)
@@ -113,7 +148,8 @@ def separer(bm, numeros, uv):
                 normale.normalize()
                 if normale.dot(milieu - centre) > 0:
                     normale.negate()  # du membre vers le corps
-                taille = sum((v.co - centre).length for v in boucle) / len(boucle)
+                # Demi-largeur du trou, et non sa longueur : une manche soudée sur toute sa hauteur ne doit pas gonfler.
+                taille = float(np.linalg.svd(np.array([v.co - centre for v in boucle]), compute_uv=False)[1]) * math.sqrt(2 / len(boucle))
                 # Le membre se referme en bosse vers le corps ; le corps, d'un léger galbe vers le membre.
                 creux = normale * (0.45 * taille if membre else -0.05 * taille)
                 # Couleur du bouchon : celle du bord la plus fréquente, le sillon lui-même étant souvent sombre.
@@ -135,6 +171,56 @@ def separer(bm, numeros, uv):
                         l[uv].uv = teinte
 
 
+def ilots(bm):
+    vues = set()
+    for f in bm.faces:
+        if f in vues:
+            continue
+        ilot, pile = [], [f]
+        vues.add(f)
+        while pile:
+            g = pile.pop()
+            ilot.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in vues:
+                        vues.add(h)
+                        pile.append(h)
+        yield ilot
+
+
+def orienter(bm):
+    """Donne aux bouchons le sens de la surface. Le recalcul de Blender peut retourner un membre entier : l'original fait foi."""
+    bouchon = bm.faces.layers.int["bouchon"]
+    bm.normal_update()
+    sens = {f: f.normal.copy() for f in bm.faces if not f[bouchon]}
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    envers = [f for ilot in ilots(bm) if sum(f.normal.dot(sens[f]) for f in ilot if f in sens) < 0 for f in ilot]
+    bmesh.ops.reverse_faces(bm, faces=envers)
+    bm.normal_update()
+    bmesh.ops.reverse_faces(bm, faces=[f for f, n in sens.items() if f.normal.dot(n) < 0])
+
+
+def nettoyer(bm):
+    """Retire les miettes laissées par la coupe et rebouche les trous que `separer` n'a pas su suivre."""
+    partie, bouchon, uv = bm.faces.layers.int["partie"], bm.faces.layers.int["bouchon"], bm.loops.layers.uv.active
+    miettes = [f for ilot in ilots(bm) if len(ilot) < 40 for f in ilot]
+    bmesh.ops.delete(bm, geom=miettes, context="FACES")
+    ouvertes = [e for e in bm.edges if len(e.link_faces) == 1]
+    avant = len(ouvertes)
+    neuves = bmesh.ops.holes_fill(bm, edges=ouvertes, sides=0)["faces"]
+    neuves = bmesh.ops.triangulate(bm, faces=neuves)["faces"] if neuves else []
+    for f in neuves:
+        voisine = next((g for e in f.edges for g in e.link_faces if g not in neuves), None) or next((g for v in f.verts for g in v.link_faces if g not in neuves), None)
+        if voisine:
+            f[partie], f[bouchon] = voisine[partie], 1
+            for l in f.loops:
+                l[uv].uv = voisine.loops[0][uv].uv
+    reste = sum(len(e.link_faces) == 1 for e in bm.edges)
+    print(f"nettoyage : {len(miettes)} miettes, bords ouverts {avant} -> {reste}", file=sys.stderr)
+
+
 def articuler(objet, d):
     os, membres = d["squelette"]["os"], d["squelette"].get("membres", [])
     maillage = objet.data
@@ -145,6 +231,7 @@ def articuler(objet, d):
     bm = bmesh.new()
     bm.from_mesh(maillage)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.normal_update()
     partie = bm.faces.layers.int.new("partie")
     bm.faces.layers.int.new("bouchon")
     if membres:
@@ -153,7 +240,11 @@ def articuler(objet, d):
         for f in bm.faces:
             f[partie] = int(lu["partie"][centres.find(f.calc_center_median())[1]])
         separer(bm, range(1, len(membres) + 1), bm.loops.layers.uv.active or bm.loops.layers.uv.new("uv"))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Un sommet encore commun à deux parties étirerait ses triangles en fils dès que le membre bouge.
+        for numero in range(1, len(membres) + 1):
+            bmesh.ops.split(bm, geom=[f for f in bm.faces if f[partie] == numero], use_only_faces=True)
+        nettoyer(bm)
+    orienter(bm)
     for f in bm.faces:
         f.smooth = True
     bm.to_mesh(maillage)
