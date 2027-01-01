@@ -63,10 +63,28 @@ Règle : à choix multiples, le plus simple l'emporte, avec la raison.
 | Rythme d'un son long | Analyse par blocs, résultats équivalents | Pour 10 min : 1,37 Go avant, 439 Mo après |  |
 | Modèle 3D peu vu | Signaler quand plus de 40 % de la surface n'a jamais été vue, sans refuser | Claude regarde et décide | Refuser le modèle |
 | Flou de mouvement et relief | `--echantillons` moyenne en lumière linéaire ; `alleger` exporte les tangentes | Flou juste ; le relief recuit se lit dans `effet` |  |
-| Rendu | Son mixé pendant le dessin ; transparent = ProRes 4444 | Gain mesuré sur deux montages, sans toucher à l'image | Segments rendus en parallèle : x264 occupe déjà les cœurs |
-| Saut dans une vidéo | Même origine que la lecture continue, puis un nombre entier de secondes | `apercu` et `--de` montrent les images du rendu complet (187 sauts faux sur 480 avant, 0 après) | Saut direct à l'instant voulu |
+| Rendu | Son mixé pendant le dessin ; transparent = ProRes 4444 | Gain mesuré sur deux montages, sans toucher à l'image | |
+| Saut dans une vidéo | Même origine que la lecture continue, puis un nombre entier de secondes | `apercu` et `--de` montrent les images du rendu complet (187 sauts faux sur 480 avant). Un cas restait (18 sur 23 sur un fichier), corrigé par `-fps_mode passthrough` | Saut direct à l'instant voulu |
 | Repérage des moments | Les gens avant le paysage (visages vus par Apple Vision) ; variété jugée sur la place des tons chauds | Le paysage seul fait un souvenir pauvre | Juger sur la clarté seule |
 | Analyse d'une voix générée | `analyser` rend `ecartsTexte` et ne réécrit jamais la fiche | Le texte voulu et le calage de la voix font foi, la transcription se trompe | Remplacer la fiche par la transcription |
 | Verrou et tickets périmés | Un ticket sans signe de vie depuis 30 s est retiré ; un verrou illisible depuis 10 s est repris ; l'heure de démarrage du processus est comparée | Après un redémarrage, un pid peut être celui d'un autre programme | Se fier au pid seul |
+| Icônes | Tracés écrits pour Rude ; en « plein », seuls les traits posés sur une forme sont évidés ; clé `rendu`, car `style` dit déjà sombre ou claire | Aucune dépendance, un seul style | Bibliothèque d'icônes, images générées |
+| Gabarits | Ils écrivent des calques ordinaires ; autre format : on relance | Tout se retouche à la main | Un module `code` par gabarit |
+| Thèmes | Des données ; le contraste est tenu par des tests | Un texte reste lisible avec une couleur de marque | Un code par thème |
+| Texte cinétique | Un habillage, mise en page sans hasard sur l'encre réelle des lettres | Rien de neuf dans `projet.json` | Un nouveau type de calque |
+| Images de HDR et d'Apple Log | Apple Log reconnu par AVFoundation et converti ; Apple Log 2 seulement signalé | ffprobe ne voit pas l'étiquette |  |
+| Ralenti d'une prise 120 ou 240 im/s | `accelerer` et `ralentir` reprennent les images dans `originaux/` | Pas de média haute cadence à garder dans `medias/` | Un média de travail à haute cadence |
+| Analyse de rythme périmée | Jugée sur une empreinte du contenu ; la date ne sert qu'aux anciennes analyses | Copier un projet ne la périme pas | La date seule |
+| Tempo variable | Adopté seulement s'il est nettement meilleur | Un morceau régulier ne doit pas bouger | Toujours suivre les variations |
+| Musique à la durée | Sauts entre temps qui se ressemblent, fondu de 30 ms | Ni tempo ni hauteur changés | Étirer le son |
+| Doublage | Une voix par phrase, accélérée jusqu'à 1,15 au plus ; au-delà, `ok: false` | Au-delà la voix presse trop : mieux vaut raccourcir le texte | Accélérer sans limite, recaler le montage |
+| Contrôle du son rendu | Même règle que le mixage (`sonAttendu`) | Le contrôle ne doit pas attendre un son que le mixage ne pose pas | Regarder seulement `sons` |
+| Gestes 3D | Le corps avance seulement si le module le demande (`avance`) | Les gestes existants ne bougent pas | Avancer toujours |
+| Visage 3D | Paupières et bouche peintes au rendu par un shader | Le `.glb` reste intact | Géométrie ajoutée au modèle |
+| Matières par zone | Non faites | Pas nécessaire pour cette campagne |  |
+| Voix : coupe et pauses | Coupe, pauses et assemblage en TypeScript ; seules les lectures ratées, mesurées, sont réécrites | Testable sans modèle ; le modèle lit bien le reste | Réécrire tous les nombres et sigles |
+| Voix : contrôle et reprise | Retranscription par défaut (`--sans-controle` la saute) ; reprise seulement sur demande | Un mot avalé se voit sans écoute ; un son n'est jamais remplacé | Reprendre seul une prise précédente |
+| Démonstration d'écran | Image seule ; curseur retenu seulement s'il a traversé l'écran ; carte agrandie ; caméra au plus toutes les 2,5 s | Pas de données de souris ; une caméra calme | Suivre tout ce qui bouge, cadre fixe |
+| Rendu réparti | Deux fils à partir de 300 images (8 cœurs et 12 Go au moins), un tronçon chacun, raccordés sans réencodage (remplace le choix « pas de segments parallèles ») | 26 à 29 % plus court quand le dessin domine, rien en 1080p60 (x264 occupe déjà les cœurs) ; mêmes images avant encodage, même son | Un seul encodeur nourri par plusieurs fils : chacun redécode tout, moins de 20 % de gain. Un troisième fil : plus de mémoire pour presque rien |
 
 **Licence à connaître** : Stable Audio 3 est sous Stability AI Community License (usage commercial soumis à un plafond de revenus). À relire avant un usage commercial important.

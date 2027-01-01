@@ -12,7 +12,7 @@ Exemple complet : `exemples/infographie.mjs`. Sur la machine de Valentin, hors d
 
 ## Un module
 
-Exécuté tel quel, avec `voix.wav`, sa fiche `voix.wav.json`, `ampoule-net.png` et `reveil-net.png` dans `medias/`.
+Exécuté tel quel, avec `voix.wav` et sa fiche `voix.wav.json` dans `medias/`.
 
 ```js
 import { cascade, infographie, quand } from 'rude/infographie';
@@ -35,7 +35,7 @@ export const dessiner = infographie(import.meta.url, {
     fiche(260, 'Illustrer', illustrer),
     { type: 'jauge', y: 240, l: 940, debut: couper, etats: [{ t: couper, duree: illustrer - couper, valeur: 1 }] },
     { type: 'compteur', y: 340, taille: 70, apres: ' %', debut: couper, etats: [{ t: couper, duree: illustrer - couper, valeur: 100 }] },
-    { type: 'icone', source: 'medias/reveil-net.png', taille: 190, x: 0, y: 400, profondeur: 0.8, flou: 3, opacite: 0.6, flotte: 12 },
+    { type: 'icone', nom: 'reveil', rendu: 'tuile', taille: 190, x: 0, y: 400, profondeur: 0.8, flou: 3, opacite: 0.6, flotte: 12 },
     {
       type: 'dessin', x: 1900, l: 700, h: 700, opacite: 0, debut: idees - 0.5,
       etats: [{ t: idees, duree: 0.4, opacite: 1 }],
@@ -47,7 +47,7 @@ export const dessiner = infographie(import.meta.url, {
         ctx.fillRect(-350, -350, 700, 700);
       },
     },
-    { type: 'icone', source: 'medias/ampoule-net.png', taille: 320, x: 1900, debut: idees, entree: { type: 'jaillit', depuis: [1900, 0] } },
+    { type: 'icone', nom: 'ampoule', rendu: 'tuile', taille: 320, x: 1900, debut: idees, entree: { type: 'jaillit', depuis: [1900, 0] } },
   ],
 });
 ```
@@ -72,7 +72,7 @@ Communes : `id, x, y, profondeur, echelle, rotation, opacite, flou, debut, fin, 
 |---|---|---|
 | `carte` | `l, h, style ('sombre'\|'claire'), enfants, actif` | `actif` (bord orange, fond réchauffé) |
 | `fenetre` | `titre, l, h, style, enfants, actif` | `actif` |
-| `icone` | `source, taille, tuile, pixels, actif` | `pixels, actif` |
+| `icone` | `nom` (icône dessinée) ou `source` (image), `rendu, couleur, accent, taille, tuile, trace, pixels, actif` | `pixels, actif, trace` |
 | `texte` | `texte, taille, graisse, couleur, accent, alignement, largeurMax, interligne, frappe` (lettres par seconde) | |
 | `compteur` | `valeur, decimales, avant, apres` et les clés de style du texte | `valeur` |
 | `jauge` | `l, h, valeur` (0 à 1), `verticale, couleur` | `valeur` |
@@ -97,6 +97,9 @@ Des éléments comme les autres (clés communes, `etats`, enfants d'une carte), 
 | `barres` | `valeurs, etiquettes, l (760), h (440), avancement, enAvant` (rang dès 1)`, max, decimales, avant, apres, couleur` | `{"type":"barres","valeurs":[12,45,87],"etiquettes":["2024","2025","2026"],"enAvant":3,"apres":" k"}` |
 | `courbe` | `valeurs, etiquettes, l (820), h (440), avancement, min, max, decimales, avant, apres, couleur` | `{"type":"courbe","valeurs":[3,8,6,22,41],"apres":" %"}` |
 | `anneau` | `valeur` (0 à 1) ou `parts` `[{nom, valeur, couleur?}]`, `texte, taille (380), epaisseur, avancement` | `{"type":"anneau","valeur":0.73,"texte":"terminé"}` |
+| `camembert` | `parts` `[{nom, valeur ≥ 0, couleur?}]`, `taille (420), avancement` ; pourcentages de somme 100 | `{"type":"camembert","parts":[{"nom":"Vidéo","valeur":60},{"nom":"Son","valeur":40}]}` |
+| `classement` | `items` `[{nom, valeur}` ou `{nom, valeurs: [une par période], couleur?}]`, `periodes, nombre` (premiers montrés)`, duree` (s par période, 1.4)`, enAvant` (rang dans `items`)`, l (940), h, avancement, decimales, avant, apres, couleur` | `{"type":"classement","periodes":[2024,2025],"items":[{"nom":"A","valeurs":[10,40]},{"nom":"B","valeurs":[30,35]}]}` |
+| `comparaison` | `noms` et `valeurs` (deux), `enAvant` (1 ou 2 : 2)`, rapport` (`false` : sans « × 3,3 »)`, l (900), avancement, decimales, avant, apres, couleur` | `{"type":"comparaison","noms":["Avant","Après"],"valeurs":[1200,3900],"apres":" €"}` |
 | `code` | `code, langage` (`js ts python shell json`)`, titre, l (940), taille (32), frappe, enAvant` (lignes)`, actif` | `{"type":"code","langage":"ts","code":"const a = 1;","frappe":30,"enAvant":[1]}` |
 | `terminal` | `lignes` (`"$ …"` : commande tapée ; sinon sortie ; ou `{texte, t, couleur}`)`, titre, l (940), taille (30), frappe (28), invite` | `{"type":"terminal","lignes":["$ rude rendre demo","Terminé en 12 s"]}` |
 | `bulles` | `messages` `[{texte, cote: "gauche"\|"droite", t?}]`, `l (680), h, taille (36), pas (1.3), points` | `{"type":"bulles","messages":[{"texte":"Prêt ?","cote":"droite"},{"texte":"Oui !"}]}` |
@@ -107,7 +110,9 @@ Des éléments comme les autres (clés communes, `etats`, enfants d'une carte), 
 | `liste` | `items, numeros, l (860), taille (46), pas (0.6), temps, couleur` | `{"type":"liste","numeros":true,"items":["Filmer","Publier"]}` |
 | `citation` | `texte, auteur, role, l (920), taille (54)` | `{"type":"citation","texte":"Choisir ce qui reste.","auteur":"Valentin"}` |
 
-- `barres`, `courbe`, `anneau`, `chronologie` se dessinent seuls à partir de `debut`. Donner `avancement` (0 à 1) ou l'animer dans `etats` pour régler soi-même.
+- Valeurs négatives : `barres` descend sous le zéro (en rouge), `classement` part à gauche, `comparaison` montre la taille en rouge. `courbe` demande au moins deux valeurs.
+- `classement` sans `periodes` ni `valeurs` : des barres horizontales triées.
+- `barres`, `courbe`, `anneau`, `camembert`, `classement`, `comparaison`, `chronologie` se dessinent seuls à partir de `debut`. Donner `avancement` (0 à 1) ou l'animer dans `etats` pour régler soi-même.
 - `temps` (secondes, comme `t` des états) cale chaque ligne de `liste` et `tableau`, chaque étape de `chronologie`, sur la voix : `temps: [mot('couper'), mot('illustrer')]`. Même rôle : `t` des `messages` et des `lignes` de terminal.
 - `code` (avec `frappe`), `terminal`, `tableau` grandissent avec leur contenu, ancrés en haut. `enAvant` de `code` s'allume à la fin de la frappe, ou selon `etats: [{ t, actif: 1 }]`.
 - Une ligne de code trop longue réduit toute la police : couper les lignes au-delà de 50 caractères en vertical.
@@ -143,9 +148,23 @@ La vidéo glisse à droite, un dégradé couvre la gauche, puis une infographie 
 - Dans l'infographie, `x = (fraction - 0.5) * 1920` : la carte centrée à 0,24 est à `x: -500`.
 - Une bannière basse se met du côté libre, pas sous la personne.
 
-## Icônes
+## Icônes dessinées
 
-Une par image, avec le même prompt commun, puis détourage :
+Sans générer d'image : une centaine d'icônes au trait, d'un même style (grille de 48). `./bin/rude icones [mots…] [--style trait|plein|tuile]` donne les noms et une planche à regarder. Plusieurs mots : toutes les icônes qui répondent à l'un d'eux, celles qui en réunissent le plus d'abord ; `motsSansResultat` nomme les mots sans icône.
+
+```js
+{ type: 'icone', nom: 'ampoule', rendu: 'tuile', taille: 220 }        // 'trait' (défaut), 'plein' ou 'tuile' (dégradé, relief, ombre)
+{ type: 'icone', nom: 'alerte', taille: 160, couleur: 'alerte' }      // `accent: true` : orange du thème
+{ type: 'icone', nom: 'coche', trace: 0, etats: [{ t: 2, trace: 1 }] } // tracé réglé, sur un mot par exemple
+```
+
+- Sans `trace`, l'icône se trace seule en 1,2 s à partir de `debut` ; `trace: 1` l'affiche d'emblée.
+- `tuile: true` pose en plus la plaque sombre du thème (comme pour une image).
+- Sans module : `rude:habillage/icone` (`docs/HABILLAGE.md`).
+
+## Images détourées
+
+Quand aucune icône dessinée ne convient : une image par icône, avec le même prompt commun, puis détourage.
 
 ```sh
 ./bin/rude image <projet> --prompt "a red alarm clock, single 3D icon, soft matte clay render, rounded chunky shapes, soft studio lighting, slight three-quarter angle, centered with margin, plain light grey background, no text, no letters" --fichier ico-reveil --format carre

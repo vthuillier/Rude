@@ -73,16 +73,18 @@ Claude suit [`CLAUDE.md`](CLAUDE.md) : il écrit, génère, monte, regarde le r�
 | 🎙️ **Une vidéo et un son à part** | synchroniser les deux, puis monter |
 | 🔊 **Un son seul** | nettoyer la voix, puis créer toutes les images |
 | 🚲 **Des vidéos sans paroles et une musique** | repérer les meilleurs moments, monter sur les temps |
+| 🖥️ **Une capture d'écran** | zoomer sur l'action, resserrer les temps morts |
 | 🖼️ **Des images** | écrire le texte, créer la voix et la musique, animer |
 | 💡 **Une idée** | tout créer |
 
 - **Tous les formats** : 9:16, 16:9, 1:1 et 4:5.
-- **3D** : une image devient un modèle, puis un personnage qui bouge.
+- **3D** : une image devient un modèle, puis un personnage qui marche, fait des gestes, cligne des yeux et parle.
+- **Gabarits** : classement, citation, avant-après, audiogramme, diaporama, annonce.
 - **Effets** : particules, shaders, bloom, grain, secousses, passages entre plans.
-- **Habillage** : titres, bandeaux, compteurs, fonds animés et graphiques prêts à poser.
-- **Son** : voix off calée au mot, musique, bruitages, filtres, mixage automatique.
-- **Image** : stabilisation, netteté, vitesse variable.
-- **Langues** : sous-titres animés, traduits, corrigés, exportés en SRT, VTT, ASS et texte.
+- **Habillage** : titres, bandeaux, compteurs, icônes, texte cinétique, fonds animés et graphiques prêts à poser.
+- **Son** : voix off calée au mot, dialogues, musique ajustée à la durée, bruitages, filtres, mixage automatique.
+- **Image** : stabilisation, netteté, vrais ralentis, HDR et Apple Log.
+- **Langues** : sous-titres animés, traduits, corrigés, exportés en SRT, VTT, ASS et texte ; doublage en voix de synthèse.
 - **Livraison** : déclinaisons par format, miniature, GIF, ProRes avec transparence.
 - **Contrôle** : projet vérifié avant le rendu, fichier contrôlé après, versions gardées.
 
@@ -115,12 +117,13 @@ Les modèles de génération et le rendu tournent sur le Mac. Claude Code, lui, 
 | **Réutiliser** | `bibliotheque` `ranger` `prendre` |
 | **Monter un rush** | `derusher` `assembler` `visages` `detourer-video` |
 | **Monter sans paroles** | `reperer` `monter-musique` |
+| **Partir d'une composition** | `gabarit` `monter-ecran` |
 | **Traiter** | `stabiliser` `ameliorer` `accelerer` `ondes` `mesurer` `extraire` |
 | **Créer l'image** | `image` `retoucher` `detourer` `clip` `ralentir` |
 | **Créer en 3D** | `modele3d` `alleger` `articuler` `scene3d` `effet` |
-| **Créer le son** | `voix` `musique` `bruitage` `sfx` `ponctuer` `rythme` |
-| **Habiller** | `habillage` |
-| **Sous-titrer** | `soustitrer` `traduire` `corriger` `relire` `importer-sous-titres` `chapitres` `exporter` |
+| **Créer le son** | `voix` `musique` `bruitage` `sfx` `ponctuer` `rythme` `dialogue` `ajuster-musique` |
+| **Habiller** | `habillage` `icones` |
+| **Sous-titrer** | `soustitrer` `traduire` `corriger` `relire` `importer-sous-titres` `chapitres` `exporter` `doubler` |
 | **Ajuster** | `chronologie` `decaler` `dupliquer` `historique` `revenir` |
 | **Livrer** | `verifier` `apercu` `regarder` `rendre` `decliner` `vignette` `gif` `controler` |
 
@@ -215,6 +218,8 @@ npm run pipeline -- --clip      # clips générés, plusieurs minutes
 | [Son](docs/SON.md) | pistes, bruitages, mesures |
 | [Sous-titres](docs/SOUS-TITRES.md) | modèles et commandes |
 | [Montage sans paroles](docs/MONTAGE-AUTO.md) | musique, stabilisation, vitesse |
+| [Gabarits](docs/GABARITS.md) | compositions prêtes et thèmes |
+| [Démonstration d'écran](docs/ECRAN.md) | capture zoomée et resserrée |
 | [Export](docs/EXPORT.md) | qualités, formats, miniature, GIF |
 | [Effets](docs/EFFETS.md) | écrire un module three.js |
 | [Gestes](docs/GESTES.md) | animer un personnage 3D |

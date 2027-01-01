@@ -12,6 +12,7 @@ Le format de `projet.json` est décrit, champ par champ, dans `src/noyau/types.t
 | Un son seul | `importer`, `analyser`, « Monter un rush », puis illustre chaque idée |
 | Des images seules | `importer`, regarde-les, écris le texte, puis « Créer » |
 | Une idée | « Créer » |
+| Une capture d'écran | `importer`, `monter-ecran`, Read sur `analyses/<média>.ecran.jpg` : `docs/ECRAN.md` (jamais essayé sur une vraie capture) |
 | Des vidéos sans paroles et une musique | `importer`, `reperer`, Read sur la planche (elle décide, pas la note), `monter-musique`, puis retouche : `docs/MONTAGE-AUTO.md` |
 
 Dans tous les cas : ce que Valentin fournit passe avant ce qui est généré. Une image générée illustre, elle ne remplace pas son visage ni sa voix.
@@ -23,11 +24,11 @@ Quand Valentin valide un élément réutilisable : `rude ranger`, avec une descr
 
 ## Monter un rush
 
-1. **Lire.** `rude analyser`, puis lis `analyses/<média>.txt` en entier. Comprends le propos avant de couper. Regarde quelques images avec `apercu`.
-2. **Dérusher.** `rude derusher` propose `montages/<média>.json`. Relis tout : garde la meilleure prise (souvent la dernière), retire redites, faux départs et digressions, déplace la phrase la plus forte au début si elle fait une bonne accroche. Ne change jamais le sens de ce qu'il dit.
+1. **Lire.** `rude analyser`, puis lis `analyses/<média>.txt` en entier. Comprends le propos avant de couper. Regarde quelques images avec `apercu`. Toujours par `rude importer`, jamais l'original copié dans `medias/` ; un rush analysé avant le 01/01 se relance.
+2. **Dérusher.** `rude derusher` propose `montages/<média>.json`. Relis tout : garde la meilleure prise (souvent la dernière), retire redites, faux départs et digressions, déplace la phrase la plus forte au début si elle fait une bonne accroche. Ne change jamais le sens de ce qu'il dit. Tranche les répétitions « à vérifier » : elles ne sont pas coupées.
 3. **Assembler.** `rude assembler --zooms`, avec `--suivre-visage` quand le format change (16:9 vers vertical).
-4. **Son.** `rude nettoyer` avant d'assembler si `son.bruit` est élevé ; `leger` d'abord. `rude mesurer` dit volume, saturation et silences d'un son.
-5. **Image.** Applique `etalonnageConseille` s'il améliore vraiment l'aperçu. Même réglage sur tous les plans d'un même rush.
+4. **Son.** `rude nettoyer` avant d'assembler si `son.bruit` est élevé ; `leger` d'abord. `rude mesurer` dit volume, saturation et silences d'un son. Plan déjà fait : `rude assembler … --source <rush nettoyé>`.
+5. **Image.** Applique `etalonnageConseille` s'il améliore vraiment l'aperçu. Même réglage sur tous les plans d'un même rush. Ralentir (`accelerer`, `ralentir`) **avant** `stabiliser` ou `ameliorer`.
 6. **Habiller.** Titres courts aux idées fortes, illustrations ou scènes 3D par-dessus la voix (2 à 4 s, puis retour au visage), musique discrète, sous-titres.
 7. **Regarder, rendre, livrer** : comme ci-dessous, étapes 6 à 8. Dis à Valentin ce que tu as coupé d'important.
 
@@ -37,10 +38,10 @@ Ses originaux restent intacts dans `originaux/`. On peut recadrer, étalonner, c
 
 1. **Cadrer.** Sujet, plateforme, durée, ton. Ce qui manque : choisis le plus simple et dis-le. Pas de question si une valeur raisonnable existe.
 2. **Écrire.** Accroche dans les 2 premières secondes, une idée par plan, une chute. Environ 2,5 mots par seconde de voix. **Ce qui est annoncé doit se voir ou s'entendre au même moment.**
-3. **Créer.** `rude nouveau`, puis **la voix d'abord** : sa durée et le calage de ses mots (`medias/<voix>.wav.json`) fixent le rythme des plans.
+3. **Créer.** `rude nouveau`, puis, **si un gabarit convient, pars de lui** (`rude gabarit`) et retouche. **La voix d'abord** : sa durée et le calage de ses mots (`medias/<voix>.wav.json`) fixent le rythme des plans.
 4. **Illustrer.** Images, détourages, 3D, clips, musique, bruitages. Regarde chaque image générée avec Read avant de t'en servir ; refais-la si elle est ratée.
 5. **Monter.** Écris `projet.json`, puis `rude soustitrer`. **Après chaque écriture de `projet.json` : `rude verifier`**, et corrige ou explique ses `conseils`. Il garde aussi une version : `rude historique`, `rude revenir --version n`. `rude ponctuer` pose un bruitage sur chaque entrée animée.
-6. **Regarder.** `rude apercu <projet> --t 0,1.5,3,…` puis Read sur la planche. Corrige : texte coupé, sujet caché, plan vide, contraste faible. `rude chronologie` montre les trous et les chevauchements, `rude relire` contrôle les sous-titres.
+6. **Regarder.** `rude apercu <projet> --t 0,1.5,3,…` puis Read sur la planche. Corrige : texte coupé, sujet caché, plan vide, contraste faible. `verifier` ne voit un texte sur un visage qu'après `analyser`, et pas sous un calque `code` maison. `rude chronologie` montre les trous et les chevauchements, `rude relire` contrôle les sous-titres.
 7. **Rendre.** `rude rendre --brouillon`, corriger, puis `rude rendre`. Lis `controle.problemes` : une livraison a `ok: true`, ou chaque problème restant est expliqué. Signale `controle.avertissements`. Regarde le rendu avec `rude regarder <projet> --coupes`.
 8. **Livrer.** Le chemin du fichier, sa durée, et ce que tu as décidé seul. Au besoin : miniature (`rude vignette`), autres formats (`rude decliner`).
 
@@ -57,6 +58,12 @@ Tout se trouve dans `docs/`. Lis le guide avant de t'en servir.
 | Sous-titres : modèles, correction, SRT, chapitres | `corriger`, `importer-sous-titres`, `chapitres`, `exporter` | `SOUS-TITRES.md`. L'export ASS n'a jamais été affiché |
 | Rush tremblant, terne, vitesse variable, fondus | `stabiliser`, `ameliorer`, `accelerer`, `assembler --transitions` | `MONTAGE-AUTO.md`. Si la scène bouge, `stabiliser` ne gagne rien : garde l'original. `--ips` est très long |
 | Miniature, formats, GIF, extrait, ProRes | `vignette`, `decliner`, `gif`, `extraire`, `rendre --qualite`, `--transparent` | `EXPORT.md`. `decliner` : regarde la planche, `horsCadre` (calques `code` non vérifiés) et `recadrage`. `vignette --texte` retire les textes du montage. Regarde la miniature : un visage agrandi perd en netteté |
+| Partir d'une composition (classement, citation, avant-après, audiogramme, diaporama, annonce) | `gabarit` (`--liste`) | `GABARITS.md`. Autre format : relance le gabarit, pas `decliner`. `--remplacer` perd les retouches |
+| Icône | `icones`, `{ type: 'icone', nom }`, `rude:habillage/icone` | `INFOGRAPHIE.md`. Avant de générer une image d'icône |
+| Texte cinétique | calque `code` `rude:habillage/cinetique` | `HABILLAGE.md`. `duree` = toute la voix ; retire `sousTitres` |
+| Pauses, débit, reprise, dialogue | `voix` (`--reprendre`), `dialogue` | `SON.md`. Le contrôle ne voit que les mots manquants : écoute |
+| Musique à la durée exacte | `ajuster-musique` | `SON.md`. Nouveau WAV ; les raccords sont à écouter |
+| Doubler dans une autre langue | `doubler` | `SOUS-TITRES.md`. `ok: false` : raccourcis et relance. Calques `texte` et `code` à traduire, lèvres non synchrones |
 | Décaler la suite, faire une variante | `decaler`, `dupliquer` | `rude aide`. `decaler` ne bouge pas les sous-titres : refais `soustitrer` |
 
 ## Ce qu'il faut savoir
@@ -65,7 +72,7 @@ Tout se trouve dans `docs/`. Lis le guide avant de t'en servir.
 - **Les clips coûtent cher** (plusieurs minutes pour 2 s). Préfère une image avec `camera`, un `effet`, une scène 3D ou un calque `code`. Garde les clips pour un ou deux plans forts, lancés en arrière-plan. Passe-les ensuite dans `rude ralentir` : 2,3 s générées donnent près de 4 s fluides à `--vitesse 0.6`.
 - **Personnage ou objet 3D : toujours par `modele3d`.** Image générée (ou fournie), regardée, puis `rude modele3d` (lis ses `avertissements`), puis `scene3d` (et `articuler` pour l'animer). Ne modélise pas un sujet en assemblant des sphères et des capsules dans `rude effet` : le rendu fait jouet. Plan court et soigné : `scene3d` (Blender). Film long ou scène animée : `effet` lit aussi les `.glb` avec `await modele('medias/x.glb')`, bien plus vite ; `rude alleger` pour les foules et les objets répétés. Si le temps de calcul rend cette voie déraisonnable, dis-le à Valentin avant de choisir autre chose.
 - **Un modèle 3D prend 15 à 25 min** (`modele3d`, haute qualité par défaut) : lance-le en arrière-plan. `--qualite rapide` donne une ébauche en 15 s, trop grossière pour une vidéo. Montre la face et les trois-quarts (`balancier`), évite le tour complet et le très gros plan.
-- **Animer un personnage 3D** : lis `docs/GESTES.md`. `rude articuler <projet> --glb medias/x.glb` rend une vue graduée ; écris-y les os (modèle : `exemples/squelette-renard.json`), relance avec `--squelette`, puis `rude scene3d <projet> --glb medias/x-articule.glb --gestes danse.mjs --son <id de piste> --duree 9 --t 0,1,2` pour regarder, et sans `--t` pour rendre. Debout, bras le long du corps : c'est le cas essayé. Gestes prêts : `exemples/geste-{saluer,marcher,pointer}.mjs`.
+- **Animer un personnage 3D** : lis `docs/GESTES.md`. `rude articuler <projet> --glb medias/x.glb` rend une vue graduée ; écris-y les os (modèle : `exemples/squelette-renard.json`), relance avec `--squelette`, puis `rude scene3d <projet> --glb medias/x-articule.glb --gestes danse.mjs --son <id de piste> --duree 9 --t 0,1,2` pour regarder, et sans `--t` pour rendre. Debout, bras le long du corps : c'est le cas essayé. Gestes prêts : `exemples/geste-*.mjs`, enchaînables (`a.mjs,b.mjs@2`) ; visage : `--visage` et `--voix`. Un modèle articulé avant le 31/12 se refait avec `articuler`.
 - **Prompts en anglais** pour les images, la musique et les bruitages. Voix et textes dans la langue de la vidéo.
 - **Aucun texte dans les images générées** : il sort déformé. Le texte se fait avec un calque `texte`.
 - **Unités.** Positions et tailles en fractions du cadre, `x` et `y` au centre du calque ; temps en secondes ; clés comptées depuis le début du calque.

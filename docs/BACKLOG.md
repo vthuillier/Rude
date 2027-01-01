@@ -86,8 +86,24 @@ Constats sur `lemon-tree` : textures peintes par IA ratées par endroits, une se
 - [x] Sorties : qualités et codecs, transparence, `decliner`, `vignette`, `gif`, `extraire`, `apercu --auto`
 - [x] Fiabilité et 3D : verrou en file, rythme par blocs, avertissements de `modele3d`, flou et ombres d'`effet`, nouveaux exemples
 
+## Lot 9 : nuit du 31/12/2026 au 01/01/2027
+- [x] Icônes dessinées, `rude:habillage/icone`, camembert, classement, comparaison
+- [x] Gabarits et thèmes (`rude gabarit`), texte cinétique, démonstration d'écran (`monter-ecran`)
+- [x] Voix : pauses, débit, reprise, dialogues, lexique, contrôle par retranscription ; `doubler`
+- [x] Musique à la durée exacte (`ajuster-musique`), tempo variable, analyse jugée sur le contenu
+- [x] Rushes : redites et faux départs, `assembler --source`, vrais ralentis, Apple Log, deux visages
+- [x] Personnages : marche qui avance, gestes prêts et enchaînés, clignement et bouche
+- [x] Rendu sur plusieurs fils ; saut dans une vidéo corrigé (`-fps_mode passthrough`)
+
 ## À vérifier
-- [ ] E9, reste : ampoule terne et sujets petits de l'exemple, non revérifiés ici
+- [ ] Voix, dialogues et raccords de musique : jamais écoutés
+- [ ] Gestes 3D et visage : jamais vus en mouvement ; pas de geste « s'asseoir »
+- [ ] `monter-ecran` : jamais essayé sur une vraie capture
+- [ ] Vrai fichier iPhone HDR ou Apple Log : aucun essayé ; courbe Apple Log non comparée au livre blanc ; noir Apple Log à 9/255
+- [ ] Gris du rendu à -1 ou -2 niveaux (swscale) : non corrigé, cela changerait les vidéos existantes
+- [ ] Accroupi vu de face : les genoux d'un grand personnage se déforment
+- [ ] Matières par zone : non faites
+- [ ] Modèles articulés avant le 31/12 : à refaire avec `rude articuler`
 - [ ] Habillage : la barre de progression n'est pas détectée sur les cartons plein cadre
 - [ ] Miniature : le texte mord un peu sur le sujet quand une image portrait est recadrée en horizontal
 - [ ] Écoute humaine : bruitages `sfx` et `ponctuer`, filtres, `vitesse`, `hauteur`, son étiré par `accelerer`
@@ -96,8 +112,8 @@ Constats sur `lemon-tree` : textures peintes par IA ratées par endroits, une se
 - [ ] `stabiliser` : essayé sur une vidéo fabriquée ; aucun gain sur le rush de jet-ski
 - [ ] Anciens modèles `*-leger.glb` : à refaire avec `rude alleger` (tangentes)
 - [ ] Règle de vérification : l'éprouver sur une vraie génération de chaque type
-- [ ] `rude articuler` sur un autre personnage que le renard (autres proportions, bras écartés)
-- [ ] Calage sur la musique : essayer un morceau au tempo irrégulier
+- [x] `rude articuler` sur d'autres personnages que le renard (le ciré, un grand à longues jambes) ; bras écartés non essayés
+- [x] Calage sur la musique au tempo irrégulier : essayé sur des morceaux fabriqués seulement
 - [x] `rude rythme` sur un son très long : analyse par blocs (10 min : 439 Mo au lieu de 1,37 Go)
 - [ ] Voix françaises : écoute par Valentin (la mesure ne détecte pas un accent léger)
 - [ ] Voix imitées de corpus publics : décider si la règle « pas de voix clonée » de `CLAUDE.md` les autorise, avec crédit CC BY
@@ -107,9 +123,10 @@ Constats sur `lemon-tree` : textures peintes par IA ratées par endroits, une se
 - [ ] `scripts/installer.sh` : corrigé, mais jamais exécuté en entier sur une machine vierge
 
 ## Plus tard
-- [ ] Personnages : clignement des yeux et bouche calée sur la voix
-- [ ] Suivi du cadre sur deux visages (`cadreVisage` ne suit que le principal ; décalage réglé à la main dans `rush-tel`)
+- [x] Personnages : clignement des yeux et bouche qui suit la voix
+- [x] Suivi du cadre sur deux visages (`assembler --suivre-visage`, géométrie seule)
 - [ ] 3D : gros plans plus nets, calcul plus court que 15 à 25 min
 - [x] Verrou : servir les demandes dans leur ordre d'arrivée
+- [x] Doublage (`rude doubler`) : répliques calées sur les créneaux d'origine
 - [ ] Doublage avec recalage du montage
 - [ ] Publication, avec accord explicite

@@ -17,20 +17,21 @@ Valentin ─▶ Claude Code ─▶ rude (Node 26) ─┬─ generation/ ─▶ A
 ```
 bin/rude            lanceur
 config/rude.json    chemins, modèles, formats
+config/lexique.json prononciation commune aux projets
 src/cli.ts          commandes ; résultat en JSON sur stdout, progression sur stderr
 src/noyau/          types, configuration, projets, bibliothèque, validation, processus, verrou, historique, chronologie
-src/rendu/          moteur d'images, texte, animations, effets, habillage, mixage, encodage, exports
-src/montage/        rushes : import, analyse, coupe, nettoyage, repérage, montage sur musique, stabilisation ; rythme et forme d'onde d'un son
-src/generation/     images, clips, 3D, voix, musique, bruitages (modèle ou synthèse)
+src/rendu/          moteur d'images, texte, animations, effets, habillage, icônes, texte cinétique, mixage, encodage sur plusieurs fils, exports
+src/montage/        rushes : import, analyse, coupe, nettoyage, repérage, montage sur musique, stabilisation, démonstration d'écran, gabarits et thèmes ; rythme, durée et forme d'onde d'un son
+src/generation/     images, clips, 3D, voix et dialogues, musique, bruitages (modèle ou synthèse), gestes et visage 3D
 src/effet/          moteur three.js de `rude effet`
-src/langue/         transcription, sous-titres (correction, relecture, import, export, chapitres), traduction
+src/langue/         transcription, sous-titres (correction, relecture, import, export, chapitres), traduction, doublage
 src/capture/        OBS
 src/controle/       état de la machine, contrôle du fichier rendu, vérification du projet, planches d'une vidéo
 python/audio/       environnement isolé : voix, musique, bruitages, calage
 python/trois_d/     environnement isolé : image vers 3D, séparation des membres
 python/rythme/      environnement isolé : tempo, temps, énergie par bande
 blender/            scène 3D animée, pose d'un squelette, allègement d'un modèle
-natif/              outils Swift (Apple Vision) : détourage, visages, redressement, stabilisation, saillance
+natif/              outils Swift (Apple Vision) : détourage, visages, redressement, stabilisation, saillance, courbe Apple Log
 polices/            polices libres
 docs/               guides d'usage et notes du projet
 exemples/           à copier dans un projet : calques `code`, habillage, effets three.js, gestes et squelette
@@ -58,6 +59,10 @@ modeles/, outils/, .cache/   lourds, hors de git
 | Qui | Reprend | Pour |
 |---|---|---|
 | `rendu`, `generation` | `montage/rythme.ts` | les analyses de rythme |
+| `rendu/exporter.ts` | `montage/visages.ts`, `generation/detourage-video.ts` | cadrer la miniature |
+| `generation` | `montage/commun.ts`, `montage/importer.ts`, `montage/texte.ts`, `langue/whisper.ts` | sons, images d'origine, contrôle des voix |
+| `langue/doubler.ts` | `generation/son.ts`, `montage/commun.ts` | dire les répliques |
+| `montage/gabarits.ts` | `controle/verifier.ts`, `rendu`, `langue` | composer et vérifier un projet |
 | `rendu/exporter.ts` | `controle/controle.ts` | contrôler chaque sortie |
 | `controle/verifier.ts`, `regarder.ts` | `rendu` | préparer la scène, mesurer textes et sous-titres |
 | `controle/docteur.ts` | `generation`, `capture` | dire ce qui est installé |

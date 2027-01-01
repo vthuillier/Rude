@@ -4,8 +4,13 @@ Signatures attendues par `src/cli.ts`. Types dans `src/noyau/types.ts`. Tout éc
 
 ```ts
 // src/rendu/index.ts
-rendre(nom, { sortie?, brouillon?, format?, de?, a?, sousTitres?, qualite?: 'brouillon' | 'standard' | 'haute' | 'archive', codec?: 'h264' | 'hevc' | 'prores', transparent? }): Promise<{ fichier, duree, images, largeur, hauteur, secondesDeCalcul }>
-destination(nom, demandee | undefined, parDefaut): string                  // « medias/, rendus/, soustitres/, analyses/ » : dans le projet ; ne remplace jamais un média
+rendre(nom, { sortie?, brouillon?, format?, de?, a?, sousTitres?, qualite?: 'brouillon' | 'standard' | 'haute' | 'archive', codec?: 'h264' | 'hevc' | 'prores', transparent?, fils? }): Promise<{ fichier, duree, images, largeur, hauteur, sonAttendu, secondesDeCalcul }>   // fils : choisi selon la durée et la machine
+encoderTroncon(montage, troncon, suite)                                    // un tronçon, dans un fil
+// src/rendu/fils.ts
+nombreDeFils(images), decouper(premiere, derniere, fils), lancerTroncons(troncons): { fini, faites(), arreter() }
+// src/rendu/audio.ts : la même règle pour le mixage et le contrôle
+sonAttendu(montage): boolean
+destination(nom | undefined, demandee | undefined, parDefaut): string      // « medias/, rendus/, soustitres/, analyses/ » : dans le projet ; refuse un média, un original ou un projet.json existant
 // src/rendu/scene.ts
 new Scene(montage, { transparent? })
 instantsAuto(projet: Projet, nombre): number[]                             // milieu de chaque plan, 1 à 60
@@ -21,7 +26,13 @@ extraire(nom, { source, image?, son?, t?, de?, a? }): Promise<Media>
 preparerHabillage(projet, module, parametres?, ecoute?): Promise<dessiner>   // « rude:habillage/<nom> », reconnu par cheminMedia
 catalogue(): { usage, boite, elements: { nom, description, parametres, choix, boite }[] }   // choix.depart : « anime » ou « pose »
 boiteHabillage(module, parametres?, { largeur, hauteur }): { g, d, haut, bas } | null   // place occupée, sans dessiner
+// src/rendu/icones.ts : tracés maison
+dessinerIcone(ctx, nom, { style?: 'trait' | 'plein' | 'tuile', taille, couleur?, accent?, trace? })
+chercherIcones(mots): string[], plancheIcones(noms, fichier, style?, colonnes?), catalogueIcones(mots, style?)
+// src/rendu/cinetique.ts
+motsDuCalque(projet, voix, contexte), paginer(mots), composer(mots, options, L, H), passages(pages, style), dessinerCinetique(ctx, pages, trajet, style, t, L, H, pose?)
 // src/rendu/blocs.ts : blocs de l'infographie
+enPourcents(valeurs): number[]                                             // entiers de somme 100
 BLOCS[type]: { cles, etats?, verifier(e, echec), dimensions(n, theme), dessiner(ctx, n, outils, pose, t) }
 apercu(nom, temps: number[], { format?, sortie? }): Promise<{ fichier }>   // 1 temps = 1 image, plusieurs = planche légendée
 
@@ -61,16 +72,26 @@ articuler(nom, { glb, squelette?, fichier? }): Promise<Media | { fichier, bas, h
 
 // src/generation/effet.ts ; module attendu : docs/EFFETS.md
 effet(nom, { script, duree, transparent?, son?, debut?, parametres?, largeur?, hauteur?, ips?, fichier?, echantillons?, instants?: number[] }): Promise<Media | { fichier }>   // instants : aperçu PNG ; echantillons : 1 à 64
+// scene3d accepte aussi visage?, voix? et rend pieds?: { glissement, parcours }
+// src/generation/gestes.ts
+calculerGestes(nom, { glb?, gestes?, son?, debut?, parametres? }, images, ips): Promise<Gestes>   // gestes : « a.mjs,b.mjs@2 »
+mesurerCorps(glb?): Corps                                                  // corps.viser(cote, cible, coude, doigts)
+// src/generation/visage.ts
+calculerVisage(nom, { visage, voix?, debut? }, images, ips): Promise<VisageAnime>
 // src/effet/ombres.ts, donné au module d'effet sous le nom `ombreContact`
 ombreContact({ x?, y?, z?, taille?, hauteur?, force?, flou? })
 
 // src/generation/sfx.ts ; guide : docs/SON.md
 synthetiser({ type, duree?, intensite?, graine? }): { g, d, duree, pic }
 sfx(nom, { type, duree?, intensite?, graine?, fichier? }): Media & { pic }   // pour caler à T : debut = T - pic
-ponctuer(nom, { type?, gain?, remplacer? })                                  // pistes sfx_<calque>
+ponctuer(nom, { type?, gain?, remplacer? }): { ajoutes, ignores: { calque, raison }[], retires?, sources }   // pistes sfx_<calque> ; habillages compris
 
 // src/generation/son.ts
-genererVoix(nom, { texte, voix?, langue?, style?, fichier, graine? }): Promise<Media>   // la fiche contient `mots`
+genererVoix(nom, { texte, voix?, langue?, style?, fichier, graine?, debit?, reprendre?, controle? }): Promise<VoixDite>   // la fiche contient `mots` et `morceaux` ; [pause 0.6] dans le texte
+genererDialogue(nom, { texte: fichier, fichier, langue?, enchainement?, debit?, reprendre?, controle? }): Promise<VoixDite>   // chaque mot porte son locuteur
+type VoixDite = Media & { avertissements?, reprise?: { repris, redits }, repliques?: { locuteur, debut, fin }[] }
+// src/generation/voix.ts : calcul sans modèle (lexique, lectures, pauses, assemblage)
+lireLexique(nom), diction(texte, lexique, langue), lirePauses(texte), decouperTexte(texte, anciens?), lireDialogue(contenu), assembler(bouts, hz, avant?), motsPerdus(voulus, entendu), formeEntendue(voulu, entendu, lexique?, langue?)
 genererMusique(nom, { prompt, duree, fichier, graine? }): Promise<Media & { finUtile?, avertissements? }>   // finUtile : le son se tait là
 genererBruitage(nom, { prompt, duree, fichier, graine? }): Promise<Media & { finUtile?, avertissements? }>
 VOIX: Record<string, string>                                                   // nom -> description
@@ -83,7 +104,11 @@ exporter(nom, { source, format: 'srt' | 'vtt' | 'ass' | 'txt' }): Promise<{ fich
 importerSousTitres(nom, { fichier, langue? }): Promise<{ fichier, segments, ancien? }>
 corriger(nom, { source, remplacer?: string[], decaler? }): Promise<{ fichier, ancien, remplacements, introuvables, decalage? }>
 chapitres(nom, { titres, source? }): Promise<{ fichier, texte }>
-relire(nom, { source? }): Promise<{ ok, fichier, voixComparee, problemes }>
+relire(nom, { source? }): Promise<{ ok, fichier, voixComparee, problemes, avertissements }>
+// src/langue/whisper.ts
+ecouter(source, langue?, { sansVerrou? }): Promise<{ langue, mots }>       // sansVerrou : la génération le tient déjà
+// src/langue/doubler.ts
+doubler(nom, { vers, textes?: string[], voix?, projet? }): Promise<{ projet, dossier, langue, voix, ok, sousTitres, repliques, avertissements?, aVerifier }>
 
 // src/capture/obs.ts
 configurerObs(), etatObs(), demarrerCapture(), arreterCapture(nom, fichier): Promise<Media>
@@ -104,11 +129,12 @@ decaler(nom, { aPartir, de, groupe? }): { deplaces, ids, duree, avertissements? 
 dupliquer(nom, { vers, format? }): { projet, dossier, avertissements? }
 
 // src/montage/ : partir de ce que Valentin fournit
-importer(nom, fichiers: string[]): Promise<(Media & { genre: 'video' | 'son' | 'image', original: string })[]>
+importer(nom, fichiers: string[]): Promise<(Media & { genre: 'video' | 'son' | 'image', original: string, ralentiPossible? })[]>
+imagesOriginales(nom, media, image, travail): Promise<{ chemin, ips } | null>   // reprises dans originaux/ par accelerer et ralentir
 analyser(nom, { source, langue?, contexte? }): Promise<{ analyse: string, texte: string, resume, ecartsTexte?: { manquants, ajoutes, changes } }>   // contexte : noms propres ; ecartsTexte : voix générée seulement
 derusher(nom, { source, rythme?: 'naturel' | 'serre' }): Promise<{ plan: string, garde, retire, passages }>
-assembler(nom, { plan, debut?, zooms?: boolean, suivreVisage?: boolean, transitions?: string, remplacer?: boolean }): Promise<{ calques, sons, duree }>   // transitions : « fondu:0.2 »
-nettoyerSon(nom, { source, force?: 'leger' | 'fort', fichier? }): Promise<Media>
+assembler(nom, { plan, debut?, zooms?: boolean, suivreVisage?: boolean, transitions?: string, remplacer?: boolean, source?: string }): Promise<{ calques, sons, duree }>   // transitions : « fondu:0.2 »
+nettoyerSon(nom, { source, force?: 'leger' | 'fort', fichier? }): Promise<Media & { conseil? }>
 synchroniser(nom, { video, audio, fichier? }): Promise<Media & { decalage, confiance }>
 analyserRythme(nom, source): Promise<{ fichier, tempo, temps, duree, reutilise }>   // src/montage/rythme.ts ; temps = nombre de temps
 lireRythme(nom, source): Rythme                         // lève ErreurRude si l'analyse est absente ou périmée
@@ -118,6 +144,16 @@ monterMusique(nom, { musique, sources: string[], duree?, rythme?: 'calme' | 'nor
 stabiliser(nom, { source, force?: 'leger' | 'fort', fichier? }): Promise<Media & { secousseAvant, secousseApres }>
 ameliorer(nom, { source, bruit?: 'leger' | 'fort', nettete?, ips?, fichier? }): Promise<Media>
 accelerer(nom, { source, cles: string, son?: 'etirer' | 'couper', fichier? }): Promise<Media & { avertissements? }>
+// src/montage/ajuster-musique.ts
+ajusterMusique(nom, { source, duree, fichier? }): Promise<{ source, chemin, duree, fin: 'vraie' | 'fondu', coupeAuDebut, tempo, raccords, avertissements?, note }>
+// src/montage/gabarits.ts ; guide : docs/GABARITS.md
+gabarit(nom, { type, contenu, format?, remplacer? }): Promise<{ projet, type, format, duree, calques, sons, conseils, avertissements?, suite }>
+listeGabarits(), ajuster(texte, regle, format), phrases(mots), caler(mots, parties)
+// src/montage/themes.ts
+THEMES, contraste(a, b), lisibleSur(couleur, fonds, seuil?), surCouleur(fond), derriere(style, fonds, accent)
+// src/montage/ecran.ts ; guide : docs/ECRAN.md
+analyserEcran(fichier, source): Promise<AnalyseEcran>
+monterEcran(nom, { source, visage?, zoom?, tempsMorts?: 'couper' | 'accelerer' | 'garder', ondes?, fond? })   // calques ec_<média>_…
 // src/montage/ondes.ts
 ondes(nom, { source, de?, a? })                                            // image de la forme d'onde
 mesurer(nom, { source })                                                   // volume, crete, plage, bruit, silences, conseils
