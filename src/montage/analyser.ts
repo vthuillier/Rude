@@ -10,6 +10,7 @@ import { avecDossier, enveloppe, extraireWav, ms, nomSimple, ouvrirMedia, PAS, s
 import { ausculter } from './importer.ts';
 import { blocs, ecouterRush, type Intervalle } from './paroles.ts';
 import { niveaux, silences, voyellesTenues, type Niveaux } from './signal.ts';
+import { formeEntendue, lireLexique } from '../generation/voix.ts';
 import { ecartsTexte, estTic, hesitationsDuTexte, phrases, type EcartsTexte, type Hesitation } from './texte.ts';
 
 /** Volume perçu (LUFS) et crête vraie (dBTP) de la source. */
@@ -110,6 +111,8 @@ function resserrer(mots: Mot[], muets: Intervalle[]): Mot[] {
 
 export const horodatage = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
+const GENRES: Record<Hesitation['genre'], string> = { tic: 'tic', 'faux-depart': 'faux départ', reprise: 'redite', 'a-verifier': 'répétition à vérifier' };
+
 /** Ce que Claude lit : les passages numérotés, les silences, les hésitations, les conseils. */
 function lisible(a: Analyse, mots: Mot[]): string {
   const l = [`Analyse de ${a.source} — ${horodatage(a.duree)}${a.langue ? `, langue : ${a.langue}` : ''}`];
@@ -121,7 +124,7 @@ function lisible(a: Analyse, mots: Mot[]): string {
   groupes.forEach((g, i) => {
     const debut = g[0]!.debut, fin = g.at(-1)!.fin;
     if (debut - avant >= 0.8) l.push(`      … silence ${(debut - avant).toFixed(1)} s`);
-    const notes = a.hesitations.filter((h) => h.debut < fin + 0.05 && h.fin > debut - 0.05).map((h) => `${h.genre} « ${h.texte} » ${horodatage(h.debut)}`);
+    const notes = a.hesitations.filter((h) => h.debut < fin + 0.05 && h.fin > debut - 0.05).map((h) => `${GENRES[h.genre]} « ${h.texte} » ${horodatage(h.debut)}`);
     l.push(`[${i + 1}] ${horodatage(debut)} → ${horodatage(fin)}  ${g.map((m) => m.texte).join(' ')}${notes.length ? `\n      ! ${notes.join(' ; ')}` : ''}`);
     avant = fin;
   });
@@ -130,7 +133,7 @@ function lisible(a: Analyse, mots: Mot[]): string {
   if (longs.length) l.push('', `SILENCES DE PLUS DE 0,8 s : ${longs.map((s) => `${horodatage(s.debut)} (${(s.fin - s.debut).toFixed(1)} s)`).join(', ')}`);
   if (a.hesitations.length) {
     l.push('', `HÉSITATIONS (${a.hesitations.length}) — « euh » écrit : sûr ; « euh ? » : deviné au son, à vérifier`);
-    for (const h of a.hesitations) l.push(`  ${horodatage(h.debut)} → ${horodatage(h.fin)}  ${h.genre} : ${h.texte}`);
+    for (const h of a.hesitations) l.push(`  ${horodatage(h.debut)} → ${horodatage(h.fin)}  ${GENRES[h.genre]} : ${h.texte}`);
   }
   if (a.plans.length) l.push('', `CHANGEMENTS DE PLAN : ${a.plans.map(horodatage).join(', ')}`);
   l.push('', 'CONSEILS', ...a.conseils.map((c) => `- ${c}`));
@@ -183,7 +186,8 @@ export async function analyser(nom: string, { source, langue, contexte }: { sour
   });
   analyse.segments = ranger(decouper(mots));
 
-  const ecarts = voix ? ecartsTexte(voulu, mots.map((m) => m.texte).join(' ')) : undefined;
+  const entendu = mots.map((m) => m.texte).join(' ');
+  const ecarts = voix ? ecartsTexte(formeEntendue(voulu, entendu, lireLexique(nom), analyse.langue ?? projet.langue), entendu) : undefined;
   const c = analyse.conseils;
   const nb = (g: Hesitation['genre']) => analyse.hesitations.filter((h) => h.genre === g).length;
   if (!sonde.audio) c.push('Aucun son : prévoir une voix off ou de la musique.');
@@ -198,6 +202,7 @@ export async function analyser(nom: string, { source, langue, contexte }: { sour
       : 'Voix générée : les paroles entendues sont celles du texte.');
   }
   if (!voix && nb('reprise') + nb('faux-depart')) c.push(`${nb('reprise') + nb('faux-depart')} prise(s) ratée(s) ou redite(s) : garder la dernière prise (vérifier qu’elle est complète).`);
+  if (!voix && nb('a-verifier')) c.push(`${nb('a-verifier')} répétition(s) peut-être voulue(s) : laissée(s) par derusher, à relire.`);
   if (nb('tic')) c.push(`${nb('tic')} hésitation(s) : les couper sauf si elles donnent du naturel.`);
   if (analyse.son && sonde.audio) {
     if (analyse.son.volume < -28) c.push(`Son faible (${analyse.son.volume} LUFS) : le rendu remonte le niveau, mais le bruit avec ; nettoyer d’abord.`);

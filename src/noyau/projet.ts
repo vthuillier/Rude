@@ -1,6 +1,6 @@
 // Lecture et écriture d'un projet : projets/<nom>/{projet.json, medias/, soustitres/, rendus/}.
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { dossierProjets, lireConfig, RACINE } from './config.ts';
 import { ErreurRude } from './erreurs.ts';
 import { instantaner } from './historique.ts';
@@ -74,6 +74,13 @@ export function nouveauMedia(nom: string, base: string, extension: string): { ch
   let fichier = `${propre}.${extension}`;
   for (let i = 2; existsSync(join(dossier, fichier)); i++) fichier = `${propre}-${i}.${extension}`;
   return { chemin: join(dossier, fichier), relatif: `medias/${fichier}` };
+}
+
+/** Aide d'un « média introuvable » : le même nom sous une autre extension est souvent le bon. */
+export function aideMedia(chemin: string, sinon: string): string {
+  const dossier = dirname(chemin), base = (f: string) => f.slice(0, f.length - extname(f).length);
+  const autres = existsSync(dossier) ? readdirSync(dossier).filter((f) => !f.startsWith('.') && extname(f) !== '.json' && base(f) === base(basename(chemin))) : [];
+  return autres.length ? `Ce média existe sous un autre nom : ${autres.map((f) => `${basename(dossier)}/${f}`).join(', ')}` : sinon;
 }
 
 export const ecrireFiche = (chemin: string, fiche: Fiche) => ecrireJson(`${chemin}.json`, fiche);

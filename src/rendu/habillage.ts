@@ -8,7 +8,9 @@ import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import { cheminMedia } from '../noyau/projet.ts';
 import type { InfosDessin, InfosSon } from '../noyau/types.ts';
 import { borner, courber, melanger } from './animation.ts';
+import { composer, dessinerCinetique, etaler, motsDuCalque, passages, STYLES_CINETIQUE, zoneCinetique, type Contexte, type Options } from './cinetique.ts';
 import { insecables } from './blocs.ts';
+import { dessinerIcone, iconeDe, STYLES_ICONE, type StyleIcone } from './icones.ts';
 import { infographie } from './infographie.ts';
 import { fonte } from './polices.ts';
 import { couper } from './texte.ts';
@@ -34,6 +36,8 @@ interface Cadre {
   sort: number;
   son: InfosSon | undefined;
   images: Image[];
+  /** Ce que `preparer` a lu. */
+  donnees?: any;
 }
 
 interface Element {
@@ -50,6 +54,8 @@ interface Element {
   /** Reste opaque jusqu'au bout : les fonds. */
   sansFondu?: boolean;
   images?: string[];
+  verifier?(p: Parametres): void;
+  preparer?(p: Parametres, projet: string, contexte: Contexte): unknown;
   son?: boolean;
   /** Bandeau : 20 % plus grand en vertical, où il est lu sur un téléphone. */
   bandeau?: boolean;
@@ -457,6 +463,9 @@ function chiffresFixes(ctx: SKRSContext2D, s: string, y: number, px: number, pol
 const compteur: Element = {
   description: 'Grand nombre qui grimpe, avec son libellé',
   parametres: { de: 0, a: 1000, avant: '', apres: '', libelle: '', decimales: 0, temps: 0, carte: true, ...PLACE, ...COMMUNS },
+  verifier(p) {
+    if (!(Number.isInteger(p['decimales']) && p['decimales'] >= 0 && p['decimales'] <= 20)) throw new ErreurRude('habillage « compteur » : « decimales » : entier de 0 à 20');
+  },
   ancre: [0, 0],
   taille(p, c) {
     const pol = police(p), texteDe = (v: number) => `${p['avant']}${nombre(v, p['decimales'])}${p['apres']}`;
@@ -1121,9 +1130,84 @@ const fond: Element = {
   },
 };
 
+const mesureLegende = (p: Parametres, c: Cadre) => {
+  const pol = police(p), max = Math.min(900, c.x1 - c.x0);
+  const t = equilibrer(p['legende'], 56, 700, pol, max);
+  return { pol, t, l: Math.max(p['taille'], plusLarge(t, 56, 700, pol)), h: p['taille'] + (t.length ? 30 + t.length * 68 : 0) };
+};
+
+const icone: Element = {
+  bandeau: true,
+  description: 'Icône dessinée qui se trace (style : tuile, trait, plein), avec sa légende ; noms : rude icones',
+  parametres: { nom: 'ampoule', style: 'tuile', legende: '', taille: 340, ...PLACE, ...COMMUNS },
+  choix: { style: STYLES_ICONE },
+  ancre: [0, 0],
+  verifier: (p) => void iconeDe(p['nom']),
+  taille(p, c) {
+    const { l, h } = mesureLegende(p, c);
+    return [l, h];
+  },
+  dessiner(ctx, p, c, [, h]) {
+    const { pol, t } = mesureLegende(p, c);
+    const taille = p['taille'] as number, style = p['style'] as StyleIcone, e = c.entre(0, 0.45);
+    const trace = borner((c.age - 0.1) / 1.1);
+    ctx.save();
+    ctx.translate(0, -h / 2 + taille / 2);
+    ctx.scale(0.6 + 0.4 * ressort(e), 0.6 + 0.4 * ressort(e));
+    ctx.globalAlpha *= borner(e * 2);
+    const options = { style, taille, trace, couleur: p['couleur'], accent: p['accent'] === COMMUNS.accent ? undefined : p['accent'] };
+    if (style === 'tuile') dessinerIcone(ctx, p['nom'], options);
+    else {
+      // Dessinée à part, puis posée avec son ombre : trait par trait, elle salirait le plein.
+      const m = ctx.getTransform(), densite = Math.hypot(m.a, m.b), cote = Math.ceil(taille * 1.1 * densite);
+      const toile = createCanvas(cote, cote), x = toile.getContext('2d');
+      x.translate(cote / 2, cote / 2);
+      x.scale(densite, densite);
+      dessinerIcone(x, p['nom'], options);
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur = 20 * densite;
+      ctx.drawImage(toile, -cote / densite / 2, -cote / densite / 2, cote / densite, cote / densite);
+    }
+    ctx.restore();
+    t.forEach((s, i) => {
+      const q = c.entre(0.3 + i * 0.09);
+      ctx.save();
+      ctx.globalAlpha *= q;
+      cerne(ctx, s, 0, -h / 2 + taille + 30 + 52 + i * 68 + (1 - q) * 30, 56, 700, pol, p['couleur']);
+      ctx.restore();
+    });
+  },
+};
+
+const DEMO = 'Les mots deviennent l’image.';
+const cinetique: Element = {
+  description: 'Texte cinétique : les mots dits deviennent l’image (style : bloc, elegant, brut). Plein cadre ; « fond » : transparent pour le poser sur la vidéo',
+  parametres: { voix: '', texte: DEMO, style: 'bloc', couleur: '', accent: '', fond: '', accents: [], police: '', echelle: 1, depart: 'anime' },
+  choix: { style: [...STYLES_CINETIQUE] },
+  verifier: (p) => liste(p['accents'], 'accents', texte, 'de mots ou d’expressions'),
+  // Une voix désignée l'emporte, puis un texte écrit ; sinon la voix du projet.
+  preparer: (p, projet, contexte) => ({ mots: p['voix'] || p['texte'] === DEMO || !p['texte'].trim() ? motsDuCalque(projet, p['voix'], contexte) : null, cache: new Map() }),
+  zone(p, c) {
+    const z = zoneCinetique(c.L, c.H, p['echelle']);
+    return [z.cx - z.l / 2, z.cy - z.h / 2, z.l, z.h];
+  },
+  dessiner(ctx, p, c) {
+    const { mots, cache } = c.donnees as { mots: ReturnType<typeof motsDuCalque>; cache: Map<string, [ReturnType<typeof composer>, ReturnType<typeof passages>]> };
+    const cle = `${c.L}|${c.H}|${c.duree}`;
+    let vu = cache.get(cle);
+    if (!vu) {
+      // Sans voix, le texte est dit à un rythme de lecture.
+      const dits = mots ?? etaler(p['texte'].trim() || DEMO, 0.2, Math.min(c.duree * 0.85, 0.2 + String(p['texte']).split(/\s+/).length * 0.42));
+      const pages = composer(dits, p as unknown as Options, c.L, c.H);
+      cache.set(cle, (vu = [pages, passages(pages, p['style'])]));
+    }
+    dessinerCinetique(ctx, vu[0], vu[1], p['style'], c.t, c.L, c.H, p['depart'] === 'pose');
+  },
+};
+
 export const ELEMENTS: Record<string, Element> = {
-  nom, titre, chapitre, progression, rebours, compteur, abonnement, reseaux, spectre, citation, generique, fin, localisation, alerte, fleche,
-  'avant-apres': avantApres, fond,
+  icone, nom, titre, chapitre, progression, rebours, compteur, abonnement, reseaux, spectre, citation, generique, fin, localisation, alerte, fleche,
+  'avant-apres': avantApres, fond, cinetique,
 };
 
 /** Rectangle occupé, en fractions du cadre. */
@@ -1210,7 +1294,7 @@ function verifierStyle(qui: string, p: Parametres): void {
 }
 
 /** Vérifie le module et ses paramètres, charge ses images, et rend la fonction de dessin du calque. */
-export async function preparerHabillage(projet: string, module: string, donnes: Record<string, unknown> = {}, ecoute = false): Promise<Dessin> {
+export async function preparerHabillage(projet: string, module: string, donnes: Record<string, unknown> = {}, ecoute = false, contexte: Contexte = { debut: 0, duree: Infinity, sons: [] }): Promise<Dessin> {
   const cle = module.slice(PREFIXE.length);
   const e = Object.hasOwn(ELEMENTS, cle) ? ELEMENTS[cle]! : undefined;
   if (!e) throw new ErreurRude(`habillage inconnu : « ${cle} »`, `Éléments : ${Object.keys(ELEMENTS).join(', ')}`);
@@ -1226,6 +1310,7 @@ export async function preparerHabillage(projet: string, module: string, donnes: 
   if (e.son && !ecoute) throw new ErreurRude(`${qui} : ajoute "son": "<id de la piste>" sur le calque`, 'Puis : rude rythme <projet> --son medias/…');
   const p: Parametres = { ...e.parametres, ...donnes };
   verifierStyle(qui, p);
+  e.verifier?.(p);
   const images: Image[] = [];
   for (const k of e.images ?? []) {
     if (!p[k]) throw new ErreurRude(`${qui} : « ${k} » manque (chemin d'une image du projet)`);
@@ -1234,12 +1319,13 @@ export async function preparerHabillage(projet: string, module: string, donnes: 
     try { images.push(await loadImage(chemin)); } catch (err) { throw new ErreurRude(`${qui} : image illisible : ${chemin} (${messageDe(err)})`); }
   }
 
+  const donnees = e.preparer?.(p, projet, contexte);
   return async (ctx, infos) => {
     const { u, ...repere } = cadreDe(infos.largeur, infos.hauteur);
     const { t, duree } = infos;
     const age = p['depart'] === 'pose' ? t + 30 : t;
     const c: Cadre = {
-      ...repere, t, age, duree, p: infos.p, images, son: infos.son,
+      ...repere, t, age, duree, p: infos.p, images, son: infos.son, donnees,
       entre: (apres = 0, long = 0.4) => courber('sortie', (age - apres) / long),
       sort: courber('entree', (t - (duree - 0.35)) / 0.33),
     };

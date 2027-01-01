@@ -1,11 +1,12 @@
 // Traitements d'image sans IA (rien n'est inventé, les visages restent les leurs) : débruitage, netteté,
 // cadence, et vitesse variable (speed ramp). Chaque résultat est un nouveau média, le son suit.
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { ErreurRude } from '../noyau/erreurs.ts';
 import { dire, ffmpeg, lancer, sonder } from '../noyau/processus.ts';
 import { ecrireFiche, lireProjet, nouveauMedia, type Media } from '../noyau/projet.ts';
 import { avecDossier, encodageVideo, HZ, ms, nomSimple, ouvrirMedia } from './commun.ts';
+import { imagesOriginales } from './importer.ts';
 
 const BRUIT = { leger: 'hqdn3d=1.5:1.5:4:4', fort: 'hqdn3d=4:3:9:7' };
 // minterpolate avale les dernières images : on en ajoute avant, on retaille après.
@@ -20,7 +21,14 @@ async function video(nom: string, source: string) {
 
 async function produire(nom: string, base: string, args: string[], outil: string, demande: Record<string, unknown>): Promise<Media> {
   const { chemin, relatif } = nouveauMedia(nom, base, 'mov');
-  await ffmpeg([...args, '-f', 'mov', chemin]);
+  // Fichier provisoire : un échec ne laisse pas un média vide ou tronqué.
+  const provisoire = join(dirname(chemin), `.${process.pid}-${basename(chemin)}`);
+  try {
+    await ffmpeg([...args, '-f', 'mov', provisoire]);
+    renameSync(provisoire, chemin);
+  } finally {
+    rmSync(provisoire, { force: true });
+  }
   const sorti = await sonder(chemin);
   const taille = { duree: sorti.duree, largeur: sorti.video!.largeur, hauteur: sorti.video!.hauteur };
   ecrireFiche(chemin, { fichier: relatif, outil, cree: new Date().toISOString(), ...taille, demande: { ...demande, racine: nomSimple(chemin) } });
@@ -140,17 +148,22 @@ export async function accelerer(nom: string, o: { source: string; cles: string; 
   if (total > 3600) throw new ErreurRude(`Résultat de ${Math.round(total)} s : découpez d’abord la source`);
   const lent = Math.min(...points.map((p) => p[2]));
   const avertissements: string[] = [];
-  // Pas assez d'images pour le ralenti : ffmpeg les invente à partir des voisines.
-  const manque = lent * infos.video.ips < ips - 0.5;
-  if (manque) {
-    avertissements.push(`ralenti à ${lent.toFixed(2)} avec ${Math.round(infos.video.ips)} i/s : images intermédiaires calculées (long, et des déformations possibles sur les mouvements rapides et l’eau)`);
-    for (const a of avertissements) dire(a);
-  }
-  const filtreV = [
-    ...(manque ? [interpoler(Math.min(240, Math.round(ips / lent)), infos.duree)] : []),
-    `setpts='(${expression(points)})/TB'`, `fps=${ips}`,
-  ].join(',');
   const rendu = await avecDossier(async (dossier) => {
+    // Le média de travail est à la cadence du projet : une prise à 120 ou 240 i/s a gardé ses images dans originaux/.
+    const origine = lent * infos.video.ips < ips - 0.5 ? await imagesOriginales(nom, media, infos.video, dossier) : null;
+    const cadence = origine?.ips ?? infos.video.ips;
+    // Pas assez d'images pour le ralenti : ffmpeg les invente à partir des voisines.
+    const manque = lent * cadence < ips - 0.5;
+    if (manque) {
+      avertissements.push(`ralenti à ${lent.toFixed(2)} avec ${Math.round(cadence)} i/s : images intermédiaires calculées (long, et des déformations possibles sur les mouvements rapides et l’eau)`);
+      for (const a of avertissements) dire(a);
+    }
+    const filtreV = [
+      ...(origine ? ['settb=AVTB'] : []),
+      ...(manque ? [interpoler(Math.min(240, Math.round(ips / lent)), infos.duree)] : []),
+      // Vraies images : un cheveu de retard, pour que celles qui tombent entre deux places ne s’y rangent pas au hasard.
+      `setpts='(${expression(points)})/TB${origine ? `+${0.001 / ips}/TB` : ''}'`, `fps=${ips}`,
+    ].join(',');
     const entreeSon: string[] = [];
     if (son === 'etirer' && infos.audio) {
       const { sortie } = await lancer('ffmpeg', ['-v', 'error', '-i', media.chemin, '-map', '0:a:0', '-af', `aresample=${HZ}:async=1:first_pts=0`, '-ac', '2', '-ar', String(HZ), '-f', 'f32le', 'pipe:1']);
@@ -160,7 +173,7 @@ export async function accelerer(nom: string, o: { source: string; cles: string; 
       entreeSon.push('-f', 'f32le', '-ar', String(HZ), '-ac', '2', '-i', brut);
     }
     return produire(nom, o.fichier ?? `${nomSimple(media.chemin)}-vitesse`, [
-      '-i', media.chemin, ...entreeSon, '-filter_complex', `[0:V:0]${filtreV}[v]`, '-map', '[v]',
+      '-i', origine?.chemin ?? media.chemin, ...entreeSon, '-filter_complex', `[0:V:0]${filtreV}[v]`, '-map', '[v]',
       ...(entreeSon.length ? ['-map', '1:a', '-c:a', 'pcm_s24le'] : []), ...encodageVideo(ips), '-t', String(ms(total)),
     ], 'accelerer', { source: o.source, cles: o.cles, son });
   });

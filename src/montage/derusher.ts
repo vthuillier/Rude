@@ -61,8 +61,8 @@ export async function derusher(nom: string, { source, rythme = 'naturel' }: { so
       return { env, seuil: niveaux(env).seuil };
     });
     const raisonDe = (m: Mot) => {
-      const h = analyse.hesitations.find((h) => (m.debut + m.fin) / 2 >= h.debut && (m.debut + m.fin) / 2 <= h.fin);
-      return h ? { tic: 'hésitation', 'faux-depart': 'faux départ', reprise: 'redit ensuite : la dernière prise est gardée' }[h.genre] : undefined;
+      const h = analyse.hesitations.find((h) => h.genre !== 'a-verifier' && (m.debut + m.fin) / 2 >= h.debut && (m.debut + m.fin) / 2 <= h.fin);
+      return h ? { tic: 'hésitation', 'faux-depart': 'faux départ', reprise: 'redite : la dernière prise est gardée', 'a-verifier': '' }[h.genre] : undefined;
     };
     // Les « euh » devinés au son ne sont dans aucun mot : ils comptent comme des sons à laisser dehors.
     const caches = analyse.hesitations
@@ -88,7 +88,9 @@ export async function derusher(nom: string, { source, rythme = 'naturel' }: { so
         fin: garder ? Math.min(analyse.duree, pointDeCoupe(env, seuil, u.fin, barriereApres, reglage.apres, 1)) : ms(u.fin),
         texte: u.mots.length ? u.mots.map((m) => m.texte).join(' ') : 'euh ?',
         garder,
-        ...(u.raison ? { raison: u.raison } : {}),
+        ...(u.raison ? { raison: u.raison }
+          // Gardé, mais signalé : c'est au monteur de trancher.
+          : analyse.hesitations.some((h) => h.genre === 'a-verifier' && h.debut < u.fin && h.fin > u.debut) ? { raison: 'répétition à vérifier (peut-être voulue)' } : {}),
       };
     });
   }

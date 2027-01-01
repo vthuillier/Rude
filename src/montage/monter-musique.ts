@@ -72,6 +72,28 @@ export function decouper(r: Rythme, depart: number, duree: number, allure: Allur
 export type Choix = Moment & { source: string; rang: number; dureeSource: number };
 
 const tient = (m: Choix, longueur: number) => m.plan[1] - m.plan[0] >= longueur - 1e-3;
+/** La source entière est assez longue : sinon le plan finirait sur une image figée. */
+const loge = (m: Choix, longueur: number) => m.dureeSource >= longueur - 0.05;
+
+/**
+ * Recoupe, sur un temps quand il y en a un, les plans qu'aucune source ne remplit. `dispo` : durée de la source
+ * de chaque moment ; le k-ième plan le plus long doit tenir dans la k-ième, pour ne pas répéter sans cesse la plus longue.
+ */
+export function recouper(coupes: number[], dispo: number[], temps: number[], ips: number): number[] {
+  const c = [...coupes];
+  const triees = [...dispo].sort((a, b) => b - a);
+  for (;;) {
+    const trop = c.slice(1).map((b, i) => ({ i, a: c[i]!, b, images: Math.round(b * ips) - Math.round(c[i]! * ips) }))
+      .sort((x, y) => y.images - x.images)
+      .find((x, k) => x.images > (triees[k] ?? triees[0]!) * ips + 1 && x.b - x.a >= 0.5);
+    if (!trop) return c;
+    // Des parts égales : quatre secondes en plans de 1,5 s au plus font trois plans, pas quatre.
+    const parts = Math.max(2, Math.ceil(trop.images / (triees[0]! * ips + 1)));
+    const milieu = trop.a + (trop.b - trop.a) / parts;
+    const proches = temps.filter((t) => t - trop.a >= 0.25 && trop.b - t >= 0.25);
+    c.splice(trop.i + 1, 0, proches.length ? proches.reduce((m, t) => (Math.abs(t - milieu) < Math.abs(m - milieu) ? t : m)) : milieu);
+  }
+}
 
 /**
  * Un moment par case. Des gens sur le temps fort (ou en ouverture) et au dernier plan ; sinon les deux
@@ -92,7 +114,7 @@ export function distribuer(reserve: Choix[], longueurs: number[], fort: number):
     for (const f of files) if (f[i] && !pris.includes(f[i]!) && pris.length < longueurs.length) pris.push(f[i]!);
   }
   const restants = pris.filter((m) => !cases.includes(m)).sort((a, b) => b.note - a.note);
-  for (const i of [0, fort]) cases[i] ??= restants.shift();
+  for (const i of [0, fort]) cases[i] ??= restants.splice(Math.max(0, restants.findIndex((m) => tient(m, longueurs[i]!))), 1)[0];
   restants.sort((a, b) => sources.indexOf(a.source) - sources.indexOf(b.source) || a.debut - b.debut);
   for (let i = 0; i < cases.length; i++) {
     if (cases[i] || !restants.length) continue;
@@ -108,7 +130,19 @@ export function distribuer(reserve: Choix[], longueurs: number[], fort: number):
     cases[i] = restants.splice(k, 1)[0];
   }
   // Moins de moments que de cases : on reprend, sans répéter le voisin.
-  for (let i = 0; i < cases.length; i++) cases[i] ??= pris.find((m) => m !== cases[i - 1] && m !== cases[i + 1] && tient(m, longueurs[i]!)) ?? pris[i % pris.length]!;
+  const vus = (x: Choix) => cases.filter((c) => c === x).length;
+  for (let i = 0; i < cases.length; i++) cases[i] ??= pris.filter((m) => m !== cases[i - 1] && m !== cases[i + 1] && tient(m, longueurs[i]!)).sort((a, b) => vus(a) - vus(b))[0] ?? pris[i % pris.length]!;
+  // Une source plus courte que sa case : un moment libre, sinon un échange, sinon la reprise la moins vue.
+  for (let i = 0; i < cases.length; i++) {
+    const m = cases[i]!, l = longueurs[i]!;
+    if (loge(m, l)) continue;
+    const possibles = reserve.filter((x) => loge(x, l))
+      .sort((a, b) => vus(a) - vus(b) || Number(tient(b, l)) - Number(tient(a, l)) || b.note - a.note);
+    const j = cases.findIndex((x, k) => loge(x!, l) && loge(m, longueurs[k]!));
+    if (possibles[0] && !vus(possibles[0])) cases[i] = possibles[0];
+    else if (j >= 0) [cases[i], cases[j]] = [cases[j], m];
+    else cases[i] = possibles.find((x) => x !== cases[i - 1] && x !== cases[i + 1]) ?? possibles[0] ?? m;
+  }
   return cases as Choix[];
 }
 
@@ -132,7 +166,8 @@ export async function monterMusique(nom: string, { musique, sources, duree = 30,
   const r = lireRythme(nom, morceau.relatif);
   const trouve = !!r.tempo && r.temps.length >= 4;
   const de = depart ?? (trouve && r.temps[0]! < r.duree - duree ? r.temps[0]! : 0);
-  if (!(de >= 0 && de < r.duree - 3)) throw new ErreurRude(`--depart hors de la musique (${r.duree.toFixed(1)} s)`);
+  if (r.duree < 3) throw new ErreurRude(`Musique trop courte : ${r.duree.toFixed(1)} s, il en faut au moins 3`, 'Donnez un morceau plus long à --musique');
+  if (!(de >= 0 && de <= r.duree - 3)) throw new ErreurRude(`--depart ${de} : il doit rester au moins 3 s de musique (elle dure ${r.duree.toFixed(1)} s)`);
   const voulue = Math.min(duree, r.duree - de);
   const avertissements: string[] = [];
   if (voulue < duree) avertissements.push(`la musique ne dure que ${voulue.toFixed(1)} s à partir de ${de} s`);
@@ -151,6 +186,9 @@ export async function monterMusique(nom: string, { musique, sources, duree = 30,
   for (let allonge = 1.3; coupes.length - 1 > reserve.length && allonge < 4; allonge *= 1.3) ({ coupes, fort } = decouper(r, de, voulue, allure, allonge));
 
   const { ips } = lireProjet(nom).format;
+  const recoupees = recouper(coupes, reserve.map((m) => m.dureeSource), grille(r, de, de + voulue), ips);
+  if (recoupees.length > coupes.length) avertissements.push('des sources sont plus courtes que les plans voulus : plans recoupés (des rushes plus longs donneraient un montage plus posé)');
+  coupes = recoupees;
   const images = coupes.map((t) => Math.round(t * ips));
   const longueurs = images.slice(1).map((f, i) => (f - images[i]!) / ips);
   const caseForte = Math.max(0, coupes.indexOf(fort));
@@ -170,6 +208,7 @@ export async function monterMusique(nom: string, { musique, sources, duree = 30,
     // assez long. Le dernier plan s'allonge vers l'arrière : la vidéo finit sur une image jugée bonne.
     const [a, b] = tient(m, longueur) ? m.plan : [0, m.dureeSource];
     const centre = Math.max(0, Math.min(m.dureeSource - longueur, Math.max(a, Math.min(b - longueur, (m.regard ?? (m.debut + m.fin) / 2) - longueur / 2, i === choisis.length - 1 ? m.fin - longueur : Infinity))));
+    if (centre + longueur > m.dureeSource + 1.5 / ips) avertissements.push(`plan ${i + 1} figé à la fin : « ${m.source} » ne dure que ${m.dureeSource.toFixed(2)} s pour ${longueur.toFixed(2)} s`);
     // Sur une image, arrondi vers le bas comme dans `assembler`.
     const depuis = Math.floor((Math.round(centre * ips) / ips) * 1e4) / 1e4;
     const calque: CalqueVideo = {

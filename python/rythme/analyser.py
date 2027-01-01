@@ -1,6 +1,7 @@
 """Rythme d'un son : tempo, temps, attaques et énergie par bande.
 
 Entrée : {"wav": chemin d'un WAV mono} en JSON sur stdin. Sortie : un JSON sur la sortie standard.
+Avec "bornes" (secondes), rend plutôt l'harmonie, le timbre et le niveau de chaque tranche (`rude ajuster-musique`).
 Le WAV vient de ffmpeg : Python n'a aucun format à décoder.
 Le son et ses spectres sont lus par blocs, pour que la mémoire ne suive pas la durée (tout d'un coup : 1,4 Go pour 10 min).
 Chaque bloc recouvre ses voisins d'une fenêtre : les valeurs sont celles d'un calcul d'un seul tenant.
@@ -16,6 +17,7 @@ import soundfile
 CADENCE = 60  # valeurs d'enveloppe par seconde ; aussi le pas d'analyse
 SEUIL_SILENCE = 1e-3  # crête, -60 dBFS
 DUREE_MINI_TEMPO = 2.0  # secondes : en dessous, un tempo ne veut rien dire
+DUREE_MINI_VARIABLE = 12.0  # en dessous, on ne cherche pas de changement de tempo
 BLOC = 4096  # images d'analyse traitées à la fois
 BANDES = {"volume": (0, None), "graves": (20, 250), "mediums": (250, 4000), "aigus": (4000, None)}
 
@@ -81,6 +83,69 @@ def tempo_estime(force, hz, pas):
     return librosa.feature.tempo(tg=(somme / n)[:, None], sr=hz, hop_length=pas)
 
 
+def tempos_locaux(force):
+    """Tempo de chaque seconde, par autocorrélation sur 6 s ; un chemin continu évite de sauter à l'octave au premier doute."""
+    demi = 3 * CADENCE
+    retards = np.arange(CADENCE * 60 // 240, CADENCE * 60 // 50 + 1)
+    bpm = 60 * CADENCE / retards
+    attendu = np.exp(-0.5 * np.log2(bpm / 120) ** 2)
+    marge = np.pad(force, demi)
+    notes = []
+    for c in range(CADENCE // 2, len(force) + 1, CADENCE):
+        s = marge[c:c + 2 * demi]
+        s = (s - s.mean()) * np.hanning(2 * demi)
+        ac = np.fft.irfft(np.abs(np.fft.rfft(s, 4 * demi)) ** 2)
+        notes.append(np.clip(ac[retards] / max(ac[0], 1e-9), 0, None) * attendu)
+    # Changer de tempo coûte selon l'écart, sans dépasser le prix d'une vraie rupture.
+    cout = np.minimum(3 * np.abs(np.log2(bpm[:, None] / bpm[None, :])), 1.0)
+    cumul, retour = notes[0], np.zeros((len(notes), len(bpm)), dtype=int)
+    for i in range(1, len(notes)):
+        m = cumul[:, None] - cout
+        retour[i] = m.argmax(axis=0)
+        cumul = m.max(axis=0) + notes[i]
+    chemin = [int(cumul.argmax())]
+    for i in range(len(notes) - 1, 0, -1):
+        chemin.append(int(retour[i, chemin[-1]]))
+    return bpm[chemin[::-1]]
+
+
+def suivre(force, hz, pas, duree):
+    """Les temps, en images d'analyse, et les tempos extrêmes si le morceau en change (sinon None)."""
+    fixe = librosa.beat.beat_track(onset_envelope=force, sr=hz, hop_length=pas, bpm=tempo_estime(force, hz, pas))[1]
+    if duree < DUREE_MINI_VARIABLE:
+        return fixe, None
+    locaux = tempos_locaux(force)
+    # Au moins 5 s à plus de 6 % de la médiane : en dessous, c'est le grain de la mesure.
+    if np.sum(np.abs(locaux / np.median(locaux) - 1) > 0.06) < 5:
+        return fixe, None
+    courbe = np.interp(np.arange(len(force)), np.arange(len(locaux)) * CADENCE + CADENCE / 2, locaux)
+    souple = librosa.beat.beat_track(onset_envelope=force, sr=hz, hop_length=pas, bpm=courbe)[1]
+    # Gardé seulement s'il tombe nettement mieux sur les attaques : une intro floue ne fait pas un tempo variable.
+    # La racine du nombre pénalise à la fois les temps à côté et la moitié des temps oubliée.
+    appui = lambda t: float(force[t].sum()) / np.sqrt(len(t)) if len(t) else 0.0
+    if appui(souple) < 1.05 * appui(fixe):
+        return fixe, None
+    return souple, {"min": round(float(np.percentile(locaux, 2)), 1), "max": round(float(np.percentile(locaux, 98)), 1)}
+
+
+def tranches(wav, bornes):
+    """Pour chaque intervalle entre deux bornes : harmonie (12 notes), timbre (MFCC) et niveau en dB."""
+    y, hz = soundfile.read(wav, dtype="float32")
+    pas = 512
+    spectre = np.abs(librosa.stft(y, n_fft=2048, hop_length=pas)) ** 2
+    chroma = librosa.feature.chroma_stft(S=spectre, sr=hz)
+    mfcc = librosa.feature.mfcc(S=librosa.power_to_db(librosa.feature.melspectrogram(S=spectre, sr=hz)), n_mfcc=13)[1:]
+    rendu = {"chroma": [], "timbre": [], "niveau": []}
+    for a, b in zip(bornes, bornes[1:]):
+        i = min(int(a * hz / pas), chroma.shape[1] - 1)
+        j = max(int(b * hz / pas), i + 1)
+        morceau = y[int(a * hz):int(b * hz)]
+        rendu["chroma"].append([round(float(v), 4) for v in chroma[:, i:j].mean(axis=1)])
+        rendu["timbre"].append([round(float(v), 2) for v in mfcc[:, i:j].mean(axis=1)])
+        rendu["niveau"].append(round(float(10 * np.log10(np.mean(morceau.astype(float) ** 2) + 1e-10)) if len(morceau) else -100.0, 2))
+    return rendu
+
+
 def analyser(wav):
     son = Son(wav)
     hz = son.hz
@@ -102,10 +167,10 @@ def analyser(wav):
             if i / CADENCE < duree:
                 attaques.append({"t": round(i / CADENCE, 3), "force": round(float(force[i]) / maximum, 3)})
 
-    temps, tempo = [], 0.0
+    temps, tempo, variable = [], 0.0, None
     if duree >= DUREE_MINI_TEMPO and maximum > 0:
-        _, trouves = librosa.beat.beat_track(onset_envelope=force, sr=hz, hop_length=pas, units="time", bpm=tempo_estime(force, hz, pas))
-        temps = [float(t) for t in trouves if t < duree]
+        images_des_temps, variable = suivre(force, hz, pas, duree)
+        temps = [float(t) for t in librosa.frames_to_time(images_des_temps, sr=hz, hop_length=pas) if t < duree]
         # librosa place souvent un temps une image après l'attaque : on le ramène dessus.
         if attaques:
             proches = [min((a["t"] for a in attaques), key=lambda a: abs(a - t)) for t in temps]
@@ -121,6 +186,7 @@ def analyser(wav):
     return {
         **vide,
         "tempo": round(tempo, 1),
+        **({"variable": variable} if variable and temps else {}),
         "temps": [round(t, 3) for t in temps],
         "attaques": attaques,
         "enveloppes": {nom: [round(float(v), 3) for v in e] for nom, e in enveloppes(son, longueur, pas, images).items()},
@@ -128,4 +194,6 @@ def analyser(wav):
 
 
 if __name__ == "__main__":
-    json.dump(analyser(json.load(sys.stdin)["wav"]), sys.stdout, allow_nan=False)
+    demande = json.load(sys.stdin)
+    resultat = tranches(demande["wav"], demande["bornes"]) if "bornes" in demande else analyser(demande["wav"])
+    json.dump(resultat, sys.stdout, allow_nan=False)

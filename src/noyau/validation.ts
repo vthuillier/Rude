@@ -116,6 +116,7 @@ const PROJET = objet({
       modele: parmi('karaoke', 'classique', 'mot', 'boite', 'bandeau', 'apparition', 'remplissage', 'neon'), police: texte, graisse: nombre(100, 1000), taille: nombre(0.005, 1), couleur: texte,
       couleurActive: texte, contour: texte, y: nombre(0, 1), majuscules: booleen, motsParLigne: nombre(1, 20),
       fond: texte, accents: objet({ 'mots!': liste(texte), 'couleur!': texte }), entree: parmi('aucune', 'fondu', 'rebond', 'montee'), lignesMax: (v) => nombre(1, 10)(v) ?? (Number.isInteger(v) ? null : 'nombre entier attendu'), equilibre: booleen,
+      locuteurs: (v) => (typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((c) => typeof c === 'string') ? null : 'objet { locuteur: couleur } attendu'),
       positions: liste(objet({ 'de!': nombre(0), 'a!': nombre(0), 'y!': nombre(0, 1) })),
     }),
   }),

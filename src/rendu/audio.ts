@@ -77,6 +77,9 @@ export function sourcesDe(m: Montage, duree: number): Source[] {
     .filter((s) => s.duree > 0.001 && s.depart < s.dureeSource);
 }
 
+/** Le montage fait-il entendre quelque chose (piste de `sons` ou son d'un calque vidéo) ? La règle du mixage, pour le contrôle. */
+export const sonAttendu = (m: Montage) => sourcesDe(m, m.images / m.ips).length > 0;
+
 /** atempo refuse moins de 0,5, et au-delà de 2 il saute des échantillons (un son bref disparaît) : on enchaîne. */
 function tempo(vitesse: number): string[] {
   const filtres: string[] = [];

@@ -1,15 +1,16 @@
 // Le moteur de rendu : projet.json → MP4, et images d'aperçu passant exactement par le même dessin.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
 import { ErreurRude } from '../noyau/erreurs.ts';
 import { dire, ffmpeg } from '../noyau/processus.ts';
 import { cheminMedia, dossierDe, dureeProjet } from '../noyau/projet.ts';
 import type { Projet } from '../noyau/types.ts';
-import { mixer } from './audio.ts';
+import { mixer, sonAttendu } from './audio.ts';
+import { decouper, lancerTroncons, nombreDeFils, type Troncon } from './fils.ts';
 import { charger, type Montage } from './montage.ts';
 import { fonte } from './polices.ts';
 import { Scene } from './scene.ts';
@@ -22,6 +23,8 @@ export type Codec = (typeof CODECS)[number];
 export interface OptionsRendu {
   sortie?: string; brouillon?: boolean; format?: string; de?: number; a?: number; /** Autre fichier de sous-titres : une version traduite, par exemple. */ sousTitres?: string;
   qualite?: Qualite; codec?: Codec; /** ProRes 4444 avec alpha, fond du montage non peint. */ transparent?: boolean;
+  /** Fils de rendu ; choisi selon la durée et la machine. */
+  fils?: number;
 }
 
 /** Réglages d'encodage. `standard` en H.264 est le réglage d'origine : ne pas le changer. */
@@ -38,13 +41,23 @@ function reglages(qualite: Qualite, codec: Codec, transparent: boolean) {
 
 const etiquette = (m: Montage, format: string | undefined) => format ?? `${m.plein.largeur}x${m.plein.hauteur}`;
 
-/** Où écrire. `medias/…`, `rendus/…`, `soustitres/…` et `analyses/…` sont ceux du projet ; le reste part du dossier courant. */
-export function destination(nom: string, demandee: string | undefined, parDefaut: string): string {
-  const duProjet = demandee !== undefined && /^(\.\/)?(medias|rendus|soustitres|analyses)\//.test(demandee);
-  const fichier = !demandee ? join(dossierDe(nom), 'rendus', parDefaut) : duProjet ? cheminMedia(nom, demandee) : resolve(demandee);
-  // Rien ne remplace un média.
-  if (duProjet && relative(join(dossierDe(nom), 'medias'), fichier).split(sep)[0] !== '..' && existsSync(fichier))
-    throw new ErreurRude(`${demandee} existe déjà dans le projet`, 'Donnez un nouveau nom à --sortie');
+/** Un média, un original ou un projet.json existant, liens suivis et casse du disque rétablie. */
+function intouchable(fichier: string): boolean {
+  if (!existsSync(fichier)) return false;
+  const reel = realpathSync.native(fichier);
+  if (basename(reel).toLowerCase() === 'projet.json') return true;
+  const morceaux = reel.split(sep);
+  return morceaux.some((m, i) => i < morceaux.length - 1 && /^(medias|originaux)$/i.test(m) && existsSync(join(morceaux.slice(0, i).join(sep), 'projet.json')));
+}
+
+/**
+ * Où écrire. `medias/…`, `rendus/…`, `soustitres/…` et `analyses/…` sont ceux du projet ; le reste part du dossier courant.
+ * Ne remplace jamais un média, un original ni un projet.json.
+ */
+export function destination(nom: string | undefined, demandee: string | undefined, parDefaut: string): string {
+  const duProjet = nom !== undefined && demandee !== undefined && /^(\.\/)?(medias|rendus|soustitres|analyses)\//.test(demandee);
+  const fichier = !demandee ? join(dossierDe(nom!), 'rendus', parDefaut) : duProjet ? cheminMedia(nom, demandee) : resolve(demandee);
+  if (intouchable(fichier)) throw new ErreurRude(`${demandee ?? fichier} existe déjà : --sortie ne remplace pas un média, un original ni projet.json`, 'Donnez un nouveau nom à --sortie');
   mkdirSync(dirname(fichier), { recursive: true });
   return fichier;
 }
@@ -79,6 +92,45 @@ function encodeur(m: Montage, r: ReturnType<typeof reglages>, transparent: boole
   };
 }
 
+const reglagesDe = (o: { brouillon?: boolean | undefined; qualite?: string | undefined; codec?: string | undefined; transparent?: boolean | undefined }) => {
+  const transparent = !!o.transparent;
+  const qualite = (o.qualite ?? (o.brouillon ? 'brouillon' : 'standard')) as Qualite;
+  const codec = (o.codec ?? (transparent ? 'prores' : 'h264')) as Codec;
+  return { transparent, qualite, codec, ...reglages(qualite, codec, transparent) };
+};
+
+/**
+ * Dessine les images `[premiere, derniere[` et les encode, sans le son. `suite` est appelée après chaque image ;
+ * faux : on abandonne. `tenir` reçoit de quoi tuer l'encodeur.
+ */
+async function encoderImages(m: Montage, r: ReturnType<typeof reglagesDe>, premiere: number, derniere: number, fichier: string, suite: () => boolean, tenir?: (abandonner: () => void) => void): Promise<void> {
+  const scene = new Scene(m, { transparent: r.transparent });
+  let sortie: ReturnType<typeof encodeur> | null = null;
+  try {
+    sortie = encodeur(m, r, r.transparent, fichier);
+    tenir?.(sortie.abandonner);
+    // L'image suivante se dessine pendant que la précédente part vers ffmpeg.
+    let envoi: Promise<void> = Promise.resolve();
+    for (let n = premiere; n < derniere; n++) {
+      const pixels = (await scene.image(n)).data();
+      await envoi;
+      envoi = sortie.ecrire(pixels);
+      envoi.catch(() => {});
+      if (!suite()) throw new ErreurRude('Rendu interrompu');
+    }
+    await envoi;
+    await sortie.terminer();
+  } catch (e) {
+    sortie?.abandonner();
+    throw e;
+  } finally {
+    scene.liberer();
+  }
+}
+
+/** Le travail d'un fil de rendu. */
+export const encoderTroncon = (m: Montage, t: Troncon, suite: () => boolean) => encoderImages(m, reglagesDe(t.options), t.premiere, t.derniere, t.fichier, suite);
+
 export async function rendre(nom: string, options: OptionsRendu = {}) {
   const depart = performance.now();
   const m = await charger(nom, options);
@@ -88,10 +140,8 @@ export async function rendre(nom: string, options: OptionsRendu = {}) {
   if (!(de >= 0 && derniere > premiere)) throw new ErreurRude(`Extrait vide : de ${de} s à ${a} s pour un montage de ${total.toFixed(2)} s`);
   const images = derniere - premiere;
 
-  const transparent = !!options.transparent;
-  const qualite: Qualite = options.qualite ?? (options.brouillon ? 'brouillon' : 'standard');
-  const codec: Codec = options.codec ?? (transparent ? 'prores' : 'h264');
-  const r = reglages(qualite, codec, transparent);
+  const r = reglagesDe(options);
+  const { transparent, qualite, codec } = r;
   const suffixes = [
     options.de !== undefined || options.a !== undefined ? '-extrait' : '', options.sousTitres ? `-${basename(options.sousTitres, '.json')}` : '',
     qualite !== 'standard' ? `-${qualite}` : '', transparent ? '-transparent' : codec !== 'h264' ? `-${codec}` : '',
@@ -99,13 +149,20 @@ export async function rendre(nom: string, options: OptionsRendu = {}) {
   const fichier = destination(nom, options.sortie, `${nom}-${etiquette(m, options.format)}${suffixes}.${r.extension}`);
   const provisoire = join(dirname(fichier), `.${basename(fichier)}.${process.pid}.tmp.${r.extension}`);
   const muet = join(dirname(fichier), `.${basename(fichier)}.${process.pid}.muet.tmp.${r.extension}`);
+  // Les tronçons restent sur le disque de destination : en ProRes ils pèsent des Go.
+  const troncons = join(dirname(fichier), `.${basename(fichier)}.${process.pid}.troncons.tmp`);
   const travail = mkdtempSync(join(tmpdir(), 'rude-rendu-'));
-  const nettoyer = () => { rmSync(travail, { recursive: true, force: true }); rmSync(provisoire, { force: true }); rmSync(muet, { force: true }); };
-  const interrompre = () => { nettoyer(); process.exit(130); };
+  const nettoyer = () => { for (const f of [travail, troncons, provisoire, muet]) rmSync(f, { recursive: true, force: true }); };
+  let abandonner = () => {};
+  let equipe: ReturnType<typeof lancerTroncons> | null = null;
+  const interrompre = () => {
+    abandonner();
+    equipe?.arreter();
+    // Les fils ferment leurs ffmpeg avant qu'on efface et qu'on sorte.
+    void Promise.resolve(equipe?.fini).catch(() => {}).then(() => { nettoyer(); process.exit(130); });
+  };
   process.once('SIGINT', interrompre).once('SIGTERM', interrompre);
 
-  const scene = new Scene(m, { transparent });
-  let sortie: ReturnType<typeof encodeur> | null = null;
   let mixage: Promise<void> | null = null;
   try {
     // Le son se mixe pendant que les images se dessinent : il n'est joint qu'à la fin.
@@ -113,39 +170,37 @@ export async function rendre(nom: string, options: OptionsRendu = {}) {
     const son = join(travail, 'son.wav');
     let panne: unknown;
     mixage = mixer(m, son, premiere / m.ips, images / m.ips).catch((e: unknown) => { panne = e; });
-    dire(`rendu de ${images} images en ${m.largeur}x${m.hauteur}`);
-    sortie = encodeur(m, r, transparent, muet);
-    // L'image suivante se dessine pendant que la précédente part vers ffmpeg.
-    let envoi: Promise<void> = Promise.resolve();
-    let annonce = performance.now();
-    for (let n = premiere; n < derniere; n++) {
-      if (panne) throw panne;
-      const pixels = (await scene.image(n)).data();
-      await envoi;
-      envoi = sortie.ecrire(pixels);
-      envoi.catch(() => {});
-      if (performance.now() - annonce > 5000) {
-        annonce = performance.now();
-        dire(`${Math.round((100 * (n - premiere)) / images)} %`);
+    const parts = decouper(premiere, derniere, options.fils ?? nombreDeFils(images));
+    dire(`rendu de ${images} images en ${m.largeur}x${m.hauteur}${parts.length > 1 ? ` sur ${parts.length} fils` : ''}`);
+    let faites = 0;
+    const annonce = setInterval(() => dire(`${Math.round((100 * (equipe?.faites() ?? faites)) / images)} %`), 5000);
+    let entree = ['-i', muet];
+    try {
+      if (parts.length === 1) await encoderImages(m, r, premiere, derniere, muet, () => { faites++; if (panne) throw panne; return true; }, (tuer) => { abandonner = tuer; });
+      else {
+        mkdirSync(troncons);
+        const noms = parts.map((_, i) => `${i}.${r.extension}`);
+        equipe = lancerTroncons(parts.map(([de, a], i) => ({ nom, options: { ...options }, projet: JSON.stringify(m.projet), premiere: de, derniere: a, fichier: join(troncons, noms[i]!) })));
+        await equipe.fini;
+        const liste = join(troncons, 'liste.txt');
+        // La durée exacte de chaque part, pour que la suivante commence sur la bonne image.
+        writeFileSync(liste, parts.map(([de, a], i) => `file '${noms[i]}'\nduration ${((a - de) / m.ips).toFixed(6)}\n`).join(''));
+        entree = ['-f', 'concat', '-i', liste];
       }
+    } finally {
+      clearInterval(annonce);
     }
-    await envoi;
-    await sortie.terminer();
     await mixage;
     if (panne) throw panne;
-    await ffmpeg(['-i', muet, '-i', son, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...r.son, '-movflags', '+faststart', '-f', r.extension, provisoire]);
+    await ffmpeg([...entree, '-i', son, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...r.son, '-movflags', '+faststart', '-f', r.extension, provisoire]);
     renameSync(provisoire, fichier);
-  } catch (e) {
-    sortie?.abandonner();
-    throw e;
   } finally {
     await mixage;
-    scene.liberer();
     process.off('SIGINT', interrompre).off('SIGTERM', interrompre);
     nettoyer();
   }
   return {
-    fichier, duree: images / m.ips, images, largeur: m.largeur, hauteur: m.hauteur,
+    fichier, duree: images / m.ips, images, largeur: m.largeur, hauteur: m.hauteur, sonAttendu: sonAttendu(m),
     secondesDeCalcul: Math.round((performance.now() - depart) / 10) / 100,
   };
 }

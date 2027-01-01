@@ -115,7 +115,7 @@ const barres: Bloc = {
   cles: ['valeurs', 'etiquettes', 'l', 'h', 'avancement', 'enAvant', 'max', 'decimales', 'avant', 'apres', 'couleur'],
   etats: ['avancement'],
   verifier(e, echec) {
-    liste(e, 'valeurs', echec, (v) => estNombre(v) && (v as number) >= 0, 'de nombres positifs');
+    liste(e, 'valeurs', echec, estNombre, 'de nombres');
     if (e['etiquettes'] !== undefined) liste(e, 'etiquettes', echec, estTexte, 'de textes');
   },
   dimensions: (n) => [n.e['l'] ?? 760, n.e['h'] ?? 440],
@@ -123,26 +123,29 @@ const barres: Bloc = {
     const e = n.e, valeurs = e['valeurs'] as number[], etiquettes = (e['etiquettes'] ?? []) as string[];
     const [l, h] = barres.dimensions(n, theme), c = encre(theme, n.clair), police = theme.police;
     const pas = l / valeurs.length, large = Math.min(pas * 0.64, 150);
-    const bas = h / 2 - (etiquettes.length ? 58 : 6), plein = bas + h / 2 - 56;
-    const max = (e['max'] as number) ?? Math.max(...valeurs, 1e-9);
+    // Avec des valeurs négatives : la ligne du zéro remonte, et leur nombre s'écrit sous la barre.
+    const creux = Math.min(0, ...valeurs);
+    const bas = h / 2 - (etiquettes.length ? 58 : 6), fondBarres = bas - (creux < 0 ? 46 : 0), plein = fondBarres + h / 2 - 56;
+    const max = (e['max'] as number) ?? Math.max(...valeurs, creux < 0 ? 0 : 1e-9);
+    const etendue = max - creux || 1, zero = fondBarres + (plein * creux) / etendue;
     const pxEtiquette = Math.min(30, ...etiquettes.map((s) => ajuster(s, 30, 500, police, pas - 12)));
     const pxValeur = Math.min(36, ...valeurs.map((v) => ajuster(chiffre(e, v), 36, 700, police, pas - 8)));
     const retard = 0.5 / valeurs.length;
-    pave(ctx, -l / 2, bas, l, 3, 1.5, c.voile(0.18));
+    pave(ctx, -l / 2, zero, l, 3, 1.5, c.voile(0.18));
     const alpha = ctx.globalAlpha;
     valeurs.forEach((v, i) => {
       const p = courber('douce', (pose['avancement']! - i * retard) / (1 - retard * (valeurs.length - 1)));
-      const x = -l / 2 + pas * (i + 0.5), haut = plein * borner(v / max) * p;
+      const x = -l / 2 + pas * (i + 0.5), haut = plein * borner(Math.abs(v) / etendue) * p, sous = v < 0;
       const vedette = e['enAvant'] === undefined || e['enAvant'] === i + 1;
       if (haut > 0) {
-        ctx.fillStyle = vedette ? (e['couleur'] ?? degrade(ctx, theme.accent, 0, bas - plein, 0, bas)) : c.voile(0.22);
+        ctx.fillStyle = vedette ? (sous ? theme.alerte : (e['couleur'] ?? degrade(ctx, theme.accent, 0, zero - plein, 0, zero))) : c.voile(0.22);
         const r = Math.min(14, large / 4, haut);
         ctx.beginPath();
-        ctx.roundRect(x - large / 2, bas - haut, large, haut, [r, r, 0, 0]);
+        ctx.roundRect(x - large / 2, sous ? zero : zero - haut, large, haut, sous ? [0, 0, r, r] : [r, r, 0, 0]);
         ctx.fill();
       }
       ctx.globalAlpha = alpha * borner(p * 3);
-      mot(ctx, chiffre(e, v * p), x, bas - haut - 16, pxValeur, 700, police, vedette ? c.texte : c.doux, 'centre');
+      mot(ctx, chiffre(e, v * p), x, sous ? zero + haut + 14 + pxValeur * 0.75 : zero - haut - 16, pxValeur, 700, police, vedette ? c.texte : c.doux, 'centre');
       ctx.globalAlpha = alpha;
       if (etiquettes[i]) mot(ctx, etiquettes[i]!, x, bas + 44, pxEtiquette, vedette && e['enAvant'] !== undefined ? 700 : 500, police, vedette && e['enAvant'] !== undefined ? c.texte : c.doux, 'centre');
     });
@@ -266,6 +269,187 @@ const anneau: Bloc = {
     });
   },
 };
+
+/** Pourcentages entiers dont la somme fait bien 100 : le reste va aux plus grandes décimales. */
+export function enPourcents(valeurs: number[]): number[] {
+  const total = valeurs.reduce((a, b) => a + b, 0);
+  if (!total) return valeurs.map(() => 0);
+  const exacts = valeurs.map((v) => (100 * v) / total), rendus = exacts.map(Math.floor);
+  const ordre = exacts.map((v, i) => [v - rendus[i]!, i] as const).sort((a, b) => b[0] - a[0]);
+  for (let k = 0; k < 100 - rendus.reduce((a, b) => a + b, 0); k++) rendus[ordre[k]![1]]!++;
+  return rendus;
+}
+
+type Part = { nom: string; valeur: number; couleur?: string };
+const teinteDe = (theme: Theme, couleur: string | undefined, i: number) => couleur ?? (i ? PALETTE[(i - 1) % PALETTE.length]! : theme.accent[1]);
+
+const camembert: Bloc = {
+  cles: ['parts', 'taille', 'avancement'],
+  etats: ['avancement'],
+  verifier(e, echec) {
+    liste(e, 'parts', echec, (p: any) => estObjet(p, ['valeur', 'nom', 'couleur'], 'nom') && p.valeur >= 0 && Number.isFinite(p.valeur), 'de { nom, valeur ≥ 0, couleur? }');
+  },
+  dimensions(n) {
+    const d = (n.e['taille'] as number) ?? 420;
+    return [Math.max(d, 940), d + 40 + 56 * n.e['parts'].length];
+  },
+  dessiner(ctx, n, { theme }, pose) {
+    const e = n.e, parts = e['parts'] as Part[], d = (e['taille'] as number) ?? 420, police = theme.police;
+    const [l, h] = camembert.dimensions(n, theme), c = encre(theme, n.clair), r = d / 2, cy = -h / 2 + r, av = borner(pose['avancement']!);
+    const total = parts.reduce((s, p) => s + p.valeur, 0), pourcents = enPourcents(parts.map((p) => p.valeur));
+    disque(ctx, 0, cy, r, c.voile(0.1));
+    const angle = (part: number) => -Math.PI / 2 + Math.min(part, av) * 2 * Math.PI;
+    const secteurs: [number, number][] = [];
+    let debut = 0;
+    for (const p of parts) {
+      const fin = debut + (total ? p.valeur / total : 0);
+      secteurs.push([debut, fin]);
+      debut = fin;
+    }
+    secteurs.forEach(([a, b], i) => {
+      if (angle(b) - angle(a) <= 0.001) return;
+      ctx.fillStyle = teinteDe(theme, parts[i]!.couleur, i);
+      ctx.beginPath();
+      ctx.moveTo(0, cy);
+      ctx.arc(0, cy, r, angle(a), angle(b));
+      ctx.fill();
+    });
+    // Un trait sépare les parts ; puis leur pourcentage, là où il tient.
+    const alpha = ctx.globalAlpha;
+    secteurs.forEach(([a, b], i) => {
+      if (b - a <= 0 || b - a >= 0.999 || av <= a) return;
+      ctx.strokeStyle = n.clair ? theme.carteClaire : '#0b1630';
+      ctx.lineWidth = 4;
+      ligne(ctx, [[0, cy], [r * Math.cos(angle(a)), cy + r * Math.sin(angle(a))]]);
+    });
+    secteurs.forEach(([a, b], i) => {
+      if (b - a < 0.08) return;
+      const milieu = -Math.PI / 2 + (a + b) * Math.PI, loin = b - a > 0.99 ? 0 : r * 0.63;
+      ctx.globalAlpha = alpha * borner((av - b) * 8 + 1);
+      mot(ctx, `${pourcents[i]}\u00a0%`, loin * Math.cos(milieu), cy + loin * Math.sin(milieu) + d * 0.026, d * 0.075, 700, police, '#ffffff', 'centre');
+    });
+    // Une part qui existe ne s'annonce jamais à « 0 % ».
+    const dit = (i: number) => (!pourcents[i] && parts[i]!.valeur > 0 ? '<\u00a01\u00a0%' : `${pourcents[i]}\u00a0%`);
+    const large = Math.min(l, Math.max(...parts.map((p) => largeurTexte(p.nom, 500, 32, police))) + 46 + 40 + largeurTexte('100\u00a0%', 700, 32, police));
+    parts.forEach((p, i) => {
+      const y = -h / 2 + d + 62 + i * 56;
+      ctx.globalAlpha = alpha * borner(av * (parts.length + 1) - i);
+      disque(ctx, -large / 2 + 13, y - 11, 13, teinteDe(theme, p.couleur, i));
+      mot(ctx, p.nom, -large / 2 + 46, y, ajuster(p.nom, 32, 500, police, large - 160), 500, police, c.texte);
+      mot(ctx, dit(i), large / 2, y, 32, 700, police, c.doux, 'droite');
+    });
+    ctx.globalAlpha = alpha;
+  },
+};
+
+type Coureur = { nom: string; valeurs?: number[]; valeur?: number; couleur?: string };
+const serie = (i: Coureur) => i.valeurs ?? [i.valeur!];
+
+const classement: Bloc = {
+  cles: ['items', 'periodes', 'nombre', 'l', 'h', 'avancement', 'duree', 'enAvant', 'decimales', 'avant', 'apres', 'couleur'],
+  etats: ['avancement'],
+  verifier(e, echec) {
+    liste(e, 'items', echec, (v: any) => estObjet(v, ['nom', 'valeur', 'valeurs', 'couleur'], 'nom') && Array.isArray(serie(v)) && serie(v).length > 0 && serie(v).every(estNombre), 'de { nom, valeur } ou { nom, valeurs: [une par période], couleur? }');
+    const periodes = (e['items'] as Coureur[]).map((i) => serie(i).length);
+    if (new Set(periodes).size > 1) echec('toutes les « valeurs » doivent avoir la même longueur');
+    if (e['periodes'] !== undefined) {
+      liste(e, 'periodes', echec, (v) => estTexte(v) || estNombre(v), 'de libellés');
+      if (e['periodes'].length !== periodes[0]) echec(`« periodes » en demande ${periodes[0]}, une par valeur`);
+    }
+    for (const k of ['nombre', 'duree']) if (e[k] !== undefined && !(e[k] > 0)) echec(`« ${k} » doit être un nombre positif`);
+  },
+  dimensions(n) {
+    const rangs = Math.min(n.e['items'].length, (n.e['nombre'] as number) ?? n.e['items'].length);
+    return [n.e['l'] ?? 940, n.e['h'] ?? Math.min(900, rangs * 100) + (n.e['periodes'] ? 120 : 0)];
+  },
+  dessiner(ctx, n, { theme }, pose, t) {
+    const e = n.e, items = e['items'] as Coureur[], periodes = e['periodes'] as (string | number)[] | undefined;
+    const [l, h] = classement.dimensions(n, theme), c = encre(theme, n.clair), police = theme.police;
+    const rangs = Math.min(items.length, (e['nombre'] as number) ?? items.length), dernier = serie(items[0]!).length - 1;
+    const pas = (h - (periodes ? 120 : 0)) / rangs, epais = pas * 0.7, px = Math.min(36, pas * 0.4);
+    const ou = borner(pose['avancement']!) * dernier, k = Math.min(Math.max(0, dernier - 1), Math.floor(ou)), f = ou - k;
+    const suivant = Math.min(dernier, k + 1);
+    const valeurs = items.map((i) => melanger(serie(i)[k]!, serie(i)[suivant]!, courber('douce', f)));
+    const rangsA = (p: number) => {
+      const ordre = items.map((_, i) => i).sort((a, b) => serie(items[b]!)[p]! - serie(items[a]!)[p]! || a - b);
+      return items.map((_, i) => ordre.indexOf(i));
+    };
+    // Le dépassement se fait au milieu de la période : ailleurs, les rangs tiennent en place.
+    const avantR = rangsA(k), apresR = rangsA(suivant), glisse = courber('douce', (f - 0.3) / 0.4);
+    const places = items.map((_, i) => melanger(avantR[i]!, apresR[i]!, glisse));
+    const tous = items.flatMap(serie), creux = Math.min(0, ...tous), sommet = Math.max(0, ...valeurs), etendue = sommet - creux || 1;
+    const noms = Math.min(l * 0.36, Math.max(...items.map((i) => largeurTexte(i.nom, 600, px, police))));
+    const chiffres = Math.min(l * 0.28, Math.max(...tous.map((v) => largeurTexte(chiffre(e, v), 700, px, police))));
+    const gauche = -l / 2 + noms + 20 + (creux < 0 ? chiffres + 14 : 0), barre = l / 2 - chiffres - 14 - gauche;
+    const zero = gauche + (barre * -creux) / etendue;
+    const pousse = pop(t, n.debut, 0.7);
+    const alpha = ctx.globalAlpha;
+    // Celui qui monte passe devant ; celui qu'il double s'efface le temps du croisement.
+    const monte = (i: number) => avantR[i]! - apresR[i]!;
+    for (const i of items.map((_, i) => i).sort((a, b) => monte(a) - monte(b))) {
+      const item = items[i]!;
+      const vu = borner(rangs - places[i]!) * (monte(i) < 0 ? 1 - 0.85 * Math.sin(Math.PI * glisse) : 1);
+      if (!vu) continue;
+      const y = -h / 2 + pas * (places[i]! + 0.5), v = valeurs[i]!;
+      const long = (barre * Math.abs(v) * pousse) / etendue, x = v < 0 ? zero - long : zero;
+      const fort = e['enAvant'] === undefined || e['enAvant'] === i + 1;
+      ctx.globalAlpha = alpha * vu;
+      pave(ctx, x, y - epais / 2, long, epais, Math.min(12, epais / 3), e['enAvant'] !== undefined ? (fort ? theme.accent[1] : c.voile(0.22)) : teinteDe(theme, item.couleur ?? e['couleur'] ?? (v < 0 ? theme.alerte : undefined), i));
+      mot(ctx, item.nom, -l / 2 + noms, y + px * 0.35, ajuster(item.nom, px, 600, police, noms), 600, police, fort ? c.texte : c.doux, 'droite');
+      const texte = chiffre(e, v);
+      mot(ctx, texte, v < 0 ? x - 14 : x + long + 14, y + px * 0.35, ajuster(texte, px, 700, police, chiffres), 700, police, c.texte, v < 0 ? 'droite' : 'gauche');
+    }
+    ctx.globalAlpha = alpha;
+    if (periodes) mot(ctx, String(periodes[Math.round(ou)]), l / 2, h / 2 - 14, ajuster(String(periodes[Math.round(ou)]), 88, 700, police, l), 700, police, c.doux, 'droite');
+  },
+};
+
+const comparaison: Bloc = {
+  cles: ['noms', 'valeurs', 'l', 'enAvant', 'rapport', 'avancement', 'decimales', 'avant', 'apres', 'couleur'],
+  etats: ['avancement'],
+  verifier(e, echec) {
+    liste(e, 'valeurs', echec, estNombre, 'de deux nombres');
+    liste(e, 'noms', echec, estTexte, 'de deux textes');
+    if (e['valeurs'].length !== 2 || e['noms'].length !== 2) echec('« noms » et « valeurs » en demandent exactement deux');
+  },
+  dimensions(n) {
+    return [n.e['l'] ?? 900, 440 + (rapportDe(n.e) ? 116 : 0)];
+  },
+  dessiner(ctx, n, { theme }, pose) {
+    const e = n.e, valeurs = e['valeurs'] as number[], noms = e['noms'] as string[];
+    const [l, h] = comparaison.dimensions(n, theme), c = encre(theme, n.clair), police = theme.police;
+    const av = borner(pose['avancement']!), max = Math.max(...valeurs.map(Math.abs)) || 1, vedette = ((e['enAvant'] as number) ?? 2) - 1;
+    valeurs.forEach((v, i) => {
+      const y = -h / 2 + i * 230, p = courber('douce', (av - i * 0.25) / 0.75), fort = i === vedette;
+      const px = ajuster(chiffre(e, v), 96, 700, police, l);
+      mot(ctx, noms[i]!, -l / 2, y + 40, ajuster(noms[i]!, 44, 600, police, l), 600, police, c.doux);
+      mot(ctx, chiffre(e, v * p), -l / 2, y + 136, px, 700, police, fort ? c.texte : c.doux);
+      pave(ctx, -l / 2, y + 160, l, 44, 22, c.voile(0.1));
+      const long = (l * Math.abs(v) * p) / max;
+      if (long > 0) pave(ctx, -l / 2, y + 160, Math.max(44 * p, long), 44, 22, v < 0 ? theme.alerte : fort ? (e['couleur'] ?? degrade(ctx, theme.accent, -l / 2, 0, l / 2, 0)) : c.voile(0.34));
+    });
+    const rapport = rapportDe(e);
+    if (!rapport) return;
+    const p = borner((av - 0.85) / 0.15);
+    if (!p) return;
+    const large = largeurTexte(rapport, 700, 52, police) + 72;
+    ctx.save();
+    ctx.translate(0, h / 2 - 42);
+    ctx.scale(0.7 + 0.3 * p, 0.7 + 0.3 * p);
+    ctx.globalAlpha *= p;
+    pave(ctx, -large / 2, -42, large, 84, 42, theme.accent[1]);
+    mot(ctx, rapport, 0, 19, 52, 700, police, '#ffffff', 'centre');
+    ctx.restore();
+  },
+};
+
+/** « × 3,2 » : de combien la grande dépasse la petite, quand cela a un sens. */
+function rapportDe(e: Record<string, any>): string {
+  const [a, b] = e['valeurs'] as [number, number];
+  if (e['rapport'] === false || !(a > 0 && b > 0)) return '';
+  const r = Math.max(a, b) / Math.min(a, b);
+  return r < 1.1 ? '' : `×\u00a0${nombre(r, r < 10 && Math.round(r * 10) % 10 ? 1 : 0)}`;
+}
 
 // ── Code et terminal ────────────────────────────────────────────────────────
 
@@ -818,12 +1002,13 @@ const citation: Bloc = {
 };
 
 export const BLOCS: Record<string, Bloc> = {
-  barres, courbe, anneau, code: codeBloc, terminal, bulles, telephone, navigateur, chronologie, tableau, liste: listeBloc, citation,
+  barres, courbe, anneau, camembert, classement, comparaison, code: codeBloc, terminal, bulles, telephone, navigateur, chronologie, tableau, liste: listeBloc, citation,
 };
 
 /** Durée du dessin spontané d'un graphique ou d'une chronologie dont `avancement` n'est pas réglé. */
 export function dureeAvancement(type: string, e: Record<string, any>): number {
-  return type === 'chronologie' ? 0.75 * (e['etapes'].length - 1) : type === 'courbe' ? 1.6 : 1.2;
+  if (type === 'classement') return Math.max(0.001, ((e['duree'] as number) ?? 1.4) * ((e['items'][0].valeurs?.length ?? 1) - 1));
+  return type === 'chronologie' ? 0.75 * (e['etapes'].length - 1) : type === 'courbe' ? 1.6 : type === 'camembert' ? 1.4 : 1.2;
 }
 
 export const erreurBloc = (nom: string) => (m: string): never => {

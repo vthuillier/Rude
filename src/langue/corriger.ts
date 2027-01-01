@@ -64,7 +64,7 @@ export function corrigerSegments(segments: Segment[], regles: Regle[], decaler =
     return [{
       texte: touche ? mots.map((m) => m.texte).join(' ') : s.texte,
       debut: temps(s.debut), fin: temps(s.fin),
-      mots: mots.map((m) => ({ texte: m.texte, debut: temps(m.debut), fin: temps(m.fin) })),
+      mots: mots.map((m) => ({ ...m, debut: temps(m.debut), fin: temps(m.fin) })),
     }];
   });
   return { segments: corriges, comptes };

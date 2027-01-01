@@ -140,7 +140,7 @@ export async function decliner(nom: string, formats: string[], o: { brouillon?: 
   for (const format of formats) {
     dire(`format ${format}`);
     const r = await rendre(nom, { format, ...(o.brouillon ? { brouillon: true } : {}) });
-    const controle = await controlerRendu(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: p.sons.length > 0 });
+    const controle = await controlerRendu(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: r.sonAttendu });
     rendus.push({ format, ...r, ...signales[format]!, ok: controle.ok, problemes: controle.problemes });
   }
   return { planche, rendus };
@@ -369,7 +369,7 @@ function pourVision(toile: Canvas, cote: number) {
   return { l, h, pixels };
 }
 
-async function chercherCalme(toile: Canvas) {
+export async function chercherCalme(toile: Canvas) {
   const { l, h, pixels } = pourVision(toile, 640);
   const { sortie } = await lancer(await outilNatif('saillance'), [String(l), String(h)], { entree: pixels });
   const s = JSON.parse(sortie.toString()) as { largeur: number; hauteur: number; carte: number[] };
@@ -553,10 +553,14 @@ export async function gif(nom: string, o: { de: number; a: number; largeur?: num
     if (!sortie.toString().includes('libwebp_anim')) throw new ErreurRude('Ce ffmpeg n’a pas l’encodeur WebP animé', '--format gif, webm ou mp4');
   }
   const ips = o.ips ?? (format === 'gif' ? 15 : 30);
+  if (!(ips >= 1 && ips <= 60)) throw new ErreurRude('--ips : de 1 à 60');
+  if (o.sortie !== undefined && extname(o.sortie).toLowerCase() !== `.${format}`)
+    throw new ErreurRude(`--sortie doit finir par .${format} : ${o.sortie}`, `Changez le nom, ou --format parmi ${FORMATS_ANIMES.join(', ')}`);
+  // « -extrait » : `regarder` ne le prendra pas pour le dernier rendu. Choisi avant le rendu, pour refuser tout de suite.
+  const fichier = destination(nom, o.sortie, `${nom}-extrait-${o.de}-${o.a}.${format}`);
   const travail = mkdtempSync(join(tmpdir(), 'rude-gif-'));
   try {
     const r = await rendre(nom, { de: o.de, a: o.a, sortie: join(travail, 'extrait.mp4') });
-    const fichier = destination(nom, o.sortie, `${nom}-${o.de}-${o.a}.${format}`);
     const taille = `fps=${ips},scale=${largeur}:-2:flags=lanczos`;
     const reglages = {
       gif: ['-filter_complex', `${taille},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle`, '-loop', '0'],
@@ -592,7 +596,11 @@ export async function extraire(nom: string, o: OptionsExtrait): Promise<Media> {
     // Une source HD sans étiquette est presque toujours en bt709.
     const { sortie: couleur } = await lancer('ffprobe', ['-v', 'error', '-select_streams', 'V:0', '-show_entries', 'stream=color_space', '-of', 'csv=p=0', chemin]);
     const matrice = /bt\d|smpte|fcc/.test(couleur.toString()) || s.video.hauteur < 720 || s.video.codec === 'png' ? '' : 'scale=in_color_matrix=bt709,';
-    await ffmpeg(['-ss', String(t), '-i', chemin, '-map', '0:V:0', '-frames:v', '1', '-vf', `${matrice}format=${s.video.alpha ? 'rgba' : 'rgb24'}`, sortie.chemin]);
+    const filtre = ['-map', '0:V:0', '-vf', `${matrice}format=${s.video.alpha ? 'rgba' : 'rgb24'}`];
+    await ffmpeg(['-ss', String(t), '-i', chemin, ...filtre, '-frames:v', '1', sortie.chemin]);
+    // Passé la dernière image (le son peut durer plus longtemps) : c'est elle qu'on rend, chaque image écrasant la précédente.
+    if (!existsSync(sortie.chemin)) await ffmpeg(['-ss', String(Math.max(0, t - 3)), '-i', chemin, ...filtre, '-update', '1', sortie.chemin]);
+    if (!existsSync(sortie.chemin)) await ffmpeg(['-i', chemin, ...filtre, '-update', '1', sortie.chemin]);
   } else {
     if (!o.son && (o.de === undefined || o.a === undefined)) throw new ErreurRude('Que faut-il extraire ? --image --t 3, --son, ou --de 2 --a 5');
     if (!(de >= 0 && a > de)) throw new ErreurRude(`Extrait vide : de ${de} s à ${a} s`);
@@ -614,6 +622,11 @@ export async function extraire(nom: string, o: OptionsExtrait): Promise<Media> {
     }
   }
   const produit = await sonder(sortie.chemin);
+  // Moins d'une image entre --de et --a : ffmpeg réussit sans piste vidéo.
+  if (!o.son && !produit.video) {
+    rmSync(sortie.chemin, { force: true });
+    throw new ErreurRude(`Aucune image entre ${de} s et ${a} s : extrait plus court qu’une image`, 'Élargissez --de / --a');
+  }
   infos = { ...(o.image ? {} : { duree: produit.duree }), ...(produit.video ? { largeur: produit.video.largeur, hauteur: produit.video.hauteur } : {}) };
   ecrireFiche(sortie.chemin, { fichier: sortie.relatif, outil: 'extraire', cree: new Date().toISOString(), ...infos, demande: { ...o } });
   return { source: sortie.relatif, chemin: sortie.chemin, ...infos };

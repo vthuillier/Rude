@@ -153,7 +153,7 @@ export async function charger(nom: string, options: { format?: string | undefine
         if (!s.video) throw new Error('aucune piste vidéo');
         // Certains conteneurs ne donnent pas de durée : la fin se voit alors au décodage.
         montage.videos.set(c, { ...s, duree: s.duree || Infinity });
-      } else if (c.module.startsWith(PREFIXE)) montage.dessins.set(c, await preparerHabillage(nom, c.module, c.parametres, !!c.son));
+      } else if (c.module.startsWith(PREFIXE)) montage.dessins.set(c, await preparerHabillage(nom, c.module, c.parametres, !!c.son, { debut: c.debut, duree: c.duree, sons: projet.sons, sousTitres: projet.sousTitres?.fichier }));
       else {
         const module = (await import(`${pathToFileURL(chemin).href}?v=${statSync(chemin).mtimeMs}`)) as { dessiner?: unknown };
         if (typeof module.dessiner !== 'function') throw new Error('le module doit exporter une fonction « dessiner(ctx, infos) »');

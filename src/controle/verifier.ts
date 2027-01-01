@@ -1,13 +1,14 @@
 // `rude verifier` : les médias sont là (sinon échec), puis des conseils sur ce qu'on ne verrait qu'après le rendu.
 // Un conseil ne bloque jamais. Chacun nomme le calque, les temps et le remède ; dans le doute, on se tait.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import { lancer } from '../noyau/processus.ts';
 import { cheminMedia, dossierDe, dureeProjet, lireFiche, lireProjet, lireSousTitres } from '../noyau/projet.ts';
-import type { Calque, CalqueImage, CalqueTexte, CalqueVideo, Projet } from '../noyau/types.ts';
+import type { Analyse, Calque, CalqueImage, CalqueTexte, CalqueVideo, Projet } from '../noyau/types.ts';
 import { echelleMax, etatDe } from '../rendu/animation.ts';
+import { fenetreA, fenetreDeBase } from '../rendu/cadre.ts';
 import { PREFIXE, boiteHabillage, type Boite } from '../rendu/habillage.ts';
 import { charger } from '../rendu/montage.ts';
 import { fonte } from '../rendu/polices.ts';
@@ -66,7 +67,7 @@ const eteint = (c: Calque) => c.opacite === 0 && !c.cles?.opacite?.length;
 function habillagePartiel(c: Calque): boolean {
   if (c.type !== 'code' || !c.module.startsWith(PREFIXE)) return false;
   const nom = c.module.slice(PREFIXE.length);
-  return !(nom === 'fond' || nom === 'fin' || nom === 'generique' || (nom === 'titre' && c.parametres?.['style'] !== 'contour'));
+  return !(nom === 'fond' || (nom === 'cinetique' && c.parametres?.['fond'] !== 'transparent') || nom === 'fin' || nom === 'generique' || (nom === 'titre' && c.parametres?.['style'] !== 'contour'));
 }
 
 export function couvreTout(c: Calque): boolean {
@@ -107,12 +108,14 @@ export async function conseiller(nom: string, p: Projet): Promise<string[]> {
     if (!v) sondes.set(source, (v = sonder(cheminMedia(nom, source))));
     return v;
   };
+  /** Les tailles des vidéos, pour y replacer les visages. */
+  const sondees = new Map<string, Sonde>();
   // Les sondes partent ensemble, huit à la fois.
   const sources = [...new Set([...p.calques.flatMap((c) => (c.type === 'video' ? [c.source] : [])), ...p.sons.map((x) => x.source)])];
   for (let i = 0; i < sources.length; i += 8) await Promise.allSettled(sources.slice(i, i + 8).map(sonde));
 
   const presences: { debut: number; fin: number; c: Calque }[] = [];
-  const paroles: { id: string; debut: number; fin: number }[] = [];
+  const paroles: { id: string; debut: number; fin: number; entree?: number; sortie?: number }[] = [];
   const textes: { c: CalqueTexte; boite: ReturnType<typeof bords>[number]; debut: number; fin: number }[] = [];
 
   const habillages: { c: Calque; boite: Boite; debut: number; fin: number }[] = [];
@@ -131,6 +134,7 @@ export async function conseiller(nom: string, p: Projet): Promise<string[]> {
     if (c.type === 'video') {
       try {
         const src = await sonde(c.source);
+        sondees.set(c.source, src);
         const depart = c.depart ?? 0, vitesse = c.vitesse ?? 1;
         if (src.duree && depart >= src.duree - 0.01) dire('depart', `${qui(c)} : « depart » ${s(depart)} s hors de la source (${s(src.duree)} s) : image figée tout du long, choisissez un départ plus tôt`);
         else if (src.duree) {
@@ -241,11 +245,19 @@ export async function conseiller(nom: string, p: Projet): Promise<string[]> {
     const longueur = x.boucle ? (x.duree ?? total - x.debut) : Math.min(x.duree ?? Infinity, reste);
     const fin = x.debut + longueur;
     if (x.role === 'voix' || x.role === 'effet') {
-      const mots = x.role === 'voix' ? lireFiche(cheminMedia(nom, x.source))?.mots : undefined;
+      const tous = x.role === 'voix' ? lireFiche(cheminMedia(nom, x.source))?.mots : undefined;
+      // Seulement les mots de l'extrait joué : un plan de dérushage ne prend qu'un morceau du média.
+      const joue = depart + longueur * vitesse;
+      const mots = tous?.filter((m) => m.fin > depart && m.debut < joue);
       const dit = mots?.length ? { debut: x.debut + Math.max(0, mots[0]!.debut - depart) / vitesse, fin: x.debut + (mots.at(-1)!.fin - depart) / vitesse } : null;
+      // Une voix posée seule et depuis son début, puis raccourcie : ses derniers mots manquent.
+      const tronquee = !depart && x.duree !== undefined && p.sons.filter((y) => y.source === x.source).length === 1 ? tous?.at(-1)?.fin : undefined;
       if ((dit?.fin ?? fin) > total + (dit ? 0.05 : 0.3)) dire('son', `${son} : finit à ${s(dit?.fin ?? fin)} s, la vidéo à ${s(total)} s : coupé, avancez « debut » ou allongez la vidéo`);
-      else if (dit && dit.fin > fin + 0.1) dire('son', `${son} : « duree » coupe la voix à ${s(fin)} s alors qu’elle parle jusqu’à ${s(dit.fin)} s`);
-      if (x.role === 'voix') paroles.push({ id: x.id, debut: Math.max(x.debut, dit?.debut ?? x.debut), fin: Math.min(fin, total, dit?.fin ?? fin) });
+      else {
+        const parle = tronquee !== undefined ? x.debut + tronquee / vitesse : dit?.fin;
+        if (parle !== undefined && parle > fin + 0.1) dire('son', `${son} : « duree » coupe la voix à ${s(fin)} s alors qu’elle parle jusqu’à ${s(parle)} s`);
+      }
+      if (x.role === 'voix') paroles.push({ id: x.id, debut: Math.max(x.debut, dit?.debut ?? x.debut), fin: Math.min(fin, total, dit?.fin ?? fin), entree: x.fonduEntree ?? 0, sortie: x.fonduSortie ?? 0 });
     } else if (!x.fonduSortie && fin >= total - 0.05 && (x.boucle || reste - (total - x.debut) > 0.5)) {
       dire('fondu', `${son} (${x.role}) : coupé net à la fin de la vidéo (${s(total)} s) : ajoutez « fonduSortie » (1 à 2 s)${x.duree !== undefined && fin > total + 0.05 ? ' et ramenez « duree » à la fin' : ''}`);
     }
@@ -255,7 +267,8 @@ export async function conseiller(nom: string, p: Projet): Promise<string[]> {
   paroles.forEach((a, i) => {
     for (const b of paroles.slice(i + 1)) {
       const fin = Math.min(a.fin, b.fin);
-      if (fin - b.debut > 0.3) dire('voix', `voix superposées de ${entre(b.debut, fin)} : « ${a.id} » et « ${b.id} » parlent ensemble : décalez la seconde ou retirez son « parle »/« gain »`);
+      // Un fondu enchaîné : l'une s'éteint pendant que l'autre arrive, c'est voulu.
+      if (fin - b.debut > Math.max(0.3, Math.min(a.sortie ?? 0, b.entree ?? 0) + 0.05)) dire('voix', `voix superposées de ${entre(b.debut, fin)} : « ${a.id} » et « ${b.id} » parlent ensemble : décalez la seconde ou retirez son « parle »/« gain »`);
     }
   });
 
@@ -274,6 +287,64 @@ export async function conseiller(nom: string, p: Projet): Promise<string[]> {
         dire('recouvrement', `${qui(a.c)} et ${qui(b.c)} se chevauchent de ${entre(debut, fin)} : changez « y » (« parametres.y » pour un habillage) ou décalez-les dans le temps`);
       }
     });
+  }
+
+  visages();
+  /** Un habillage ou un texte posé sur un visage. Seulement avec l'analyse déjà faite, et là où l'on sait placer la vidéo. */
+  function visages() {
+    const rang = (c: Calque) => p.calques.indexOf(c);
+    const surVisage = new Map<Calque, number[]>();
+    for (const { c, debut, fin } of presences) {
+      // Un fond flou ou pâle est un décor ; une vidéo tournée ou animée n'est plus là où on la calculerait.
+      if (c.type !== 'video' || c.rotation || c.cles || c.masque || (c.flou ?? 0) > 0.01 || (c.opacite ?? 1) < 0.6) continue;
+      const releve = lireVisages(c.source);
+      if (!releve) continue;
+      const depart = c.depart ?? 0, vitesse = c.vitesse ?? 1;
+      const r = c.rogner ?? {}, rx = r.gauche ?? 0, ry = r.haut ?? 0, rl = 1 - rx - (r.droite ?? 0), rh = 1 - ry - (r.bas ?? 0);
+      const garde = { largeur: releve.largeur * rl, hauteur: releve.hauteur * rh };
+      let l = (c.largeur ?? 1) * W, h = (c.hauteur ?? 1) * H;
+      const contenu = c.cadrage === 'contenir' || !!c.fondFlou;
+      if (contenu) { const f = Math.min(l / garde.largeur, h / garde.hauteur); l = garde.largeur * f; h = garde.hauteur * f; }
+      const base = contenu ? { l: 1, h: 1 } : fenetreDeBase({ l, h }, garde);
+      const e = c.echelle ?? 1;
+      for (const v of releve.visages) {
+        const t = debut + (v.t - depart) / vitesse;
+        if (t < debut || t >= fin) continue;
+        if (pleins.some((x) => rang(x.c) > rang(c) && x.debut <= t && x.fin > t)) continue;
+        const f = fenetreA(c.cadre ?? [{ t: 0, zoom: 1, x: 0.5, y: 0.5 }], t - debut, base);
+        const sx = ((v.x - rx) / rl - f.x) / f.l - 0.5, x = c.miroir ? -sx : sx;
+        const cx = (c.x ?? 0.5) + (x * l * e) / W, cy = (c.y ?? 0.5) + ((((v.y - ry) / rh - f.y) / f.h - 0.5) * h * e) / H;
+        // Le cœur du visage, des yeux à la bouche : un titre sur les cheveux ne gêne pas.
+        const dl = 0.6 * (v.largeur / rl / f.l) * ((l * e) / W), dh = 0.6 * (v.hauteur / rh / f.h) * ((h * e) / H);
+        if (cx < 0 || cx > 1 || cy < 0 || cy > 1) continue;
+        for (const o of [...textes, ...habillages]) {
+          if (rang(o.c) < rang(c) || t < o.debut + 0.2 || t >= o.fin - 0.2 || (o.c.opacite ?? 1) < 0.5) continue;
+          const large = Math.min(o.boite.d, cx + dl / 2) - Math.max(o.boite.g, cx - dl / 2), haut = Math.min(o.boite.bas, cy + dh / 2) - Math.max(o.boite.haut, cy - dh / 2);
+          if (large > 0 && haut > 0 && large * haut > 0.2 * dl * dh) surVisage.set(o.c, [...(surVisage.get(o.c) ?? []), t]);
+        }
+      }
+    }
+    // Le visage est relevé cinq fois par seconde : trois relevés, une demi-seconde au moins.
+    for (const [c, instants] of surVisage) {
+      if (instants.length < 3) continue;
+      const remede = c.type === 'code' ? '« parametres.y »' : '« y »';
+      dire('visage', `${qui(c)} : recouvre le visage de ${entre(Math.min(...instants), Math.max(...instants))} : changez ${remede}, réduisez-le ou décalez-le`);
+    }
+  }
+
+  /** Les visages de `analyses/<média>.json`, s'il existe : `verifier` n'analyse rien. « x-voix » garde l'image de « x ». */
+  function lireVisages(source: string): (Pick<Analyse, 'visages'> & { largeur: number; hauteur: number }) | null {
+    const racine = basename(source, extname(source));
+    for (const n of new Set([racine, racine.replace(/-voix$/, '')])) {
+      const chemin = join(dossierDe(nom), 'analyses', `${n}.json`);
+      const dims = sondees.get(source);
+      if (!dims || !existsSync(chemin)) continue;
+      try {
+        const a = JSON.parse(readFileSync(chemin, 'utf8')) as Partial<Analyse>;
+        if (a.visages?.length) return { visages: a.visages, largeur: dims.largeur, hauteur: dims.hauteur };
+      } catch { /* analyse illisible : on se tait */ }
+    }
+    return null;
   }
 
   if (p.sousTitres) sousTitres();

@@ -80,6 +80,21 @@ const COMMANDES: Record<string, Commande> = {
     options: { liste: B },
     faire: async () => (await import('./rendu/habillage.ts')).catalogue(),
   },
+  icones: {
+    usage: 'icones [mots…] [--style trait|plein|tuile]', aide: 'Icônes dessinées (sans générer d’image) : noms par mots et planche à regarder', args: 0,
+    options: { style: { type: 'string' } },
+    faire: async (mots, o) => (await import('./rendu/icones.ts')).catalogueIcones(mots, o['style'] as string | undefined),
+  },
+  gabarit: {
+    usage: 'gabarit <projet> --type <nom> --contenu contenu.json [--format short|youtube|carre] [--remplacer] | gabarit --liste', aide: 'Écrit un projet.json complet à partir d’un contenu court (classement, citation, avant-apres, audiogramme, diaporama, annonce)', args: 0,
+    options: { type: T, contenu: T, format: T, remplacer: B, liste: B },
+    faire: async ([nom], o) => {
+      const g = await import('./montage/gabarits.ts');
+      if (o.liste) return g.listeGabarits();
+      if (!nom) throw new ErreurRude('Projet manquant', 'rude gabarit --liste');
+      return g.gabarit(nom, sansVide({ type: requis(o, 'type'), contenu: requis(o, 'contenu'), format: texte(o, 'format'), remplacer: o.remplacer === true }));
+    },
+  },
   verifier: {
     usage: 'verifier <projet>', aide: 'Vérifie projet.json et les médias ; « conseils » : ce qui se verrait de travers au rendu', args: 1,
     faire: async ([nom]) => {
@@ -182,15 +197,15 @@ const COMMANDES: Record<string, Commande> = {
     faire: async ([nom], o) => (await import('./generation/trois_d.ts')).articuler(nom!, sansVide({ glb: requis(o, 'glb'), squelette: texte(o, 'squelette'), fichier: texte(o, 'fichier') })),
   },
   scene3d: {
-    usage: 'scene3d <projet> (--glb medias/a.glb | --texte "…" | --script s.py) --duree 4 [--mouvement …] [--ambiance …] [--fond #…] [--transparent] [--qualite rapide|standard|haute] [--zone 0.25,0.78] [--gestes danse.mjs [--son <id de piste> --debut 3.5] [--parametres \'{…}\']] [--t 0,1,2]', aide: 'Rend une scène 3D animée avec Blender ; --gestes anime un modèle articulé ; --t : aperçu de ces instants', args: 1,
-    options: { glb: T, texte: T, script: T, duree: T, mouvement: T, ambiance: T, fond: T, transparent: B, largeur: T, hauteur: T, ips: T, fichier: T, qualite: T, zone: T, gestes: T, son: T, debut: T, parametres: T, t: T },
+    usage: 'scene3d <projet> (--glb medias/a.glb | --texte "…" | --script s.py) --duree 4 [--mouvement …] [--ambiance …] [--fond #…] [--transparent] [--qualite rapide|standard|haute] [--zone 0.25,0.78] [--gestes danse.mjs [--son <id de piste> --debut 3.5] [--parametres \'{…}\']] [--visage visage.json [--voix medias/voix.wav]] [--t 0,1,2]', aide: 'Rend une scène 3D animée avec Blender ; --gestes anime un modèle articulé ; --t : aperçu de ces instants', args: 1,
+    options: { glb: T, texte: T, script: T, duree: T, mouvement: T, ambiance: T, fond: T, transparent: B, largeur: T, hauteur: T, ips: T, fichier: T, qualite: T, zone: T, gestes: T, son: T, debut: T, parametres: T, t: T, visage: T, voix: T },
     faire: async ([nom], o) => {
       type Demande = Parameters<typeof import('./generation/trois_d.ts').scene3d>[1] & { instants?: number[] };
       const demande = sansVide({
         glb: texte(o, 'glb'), texte: texte(o, 'texte'), script: texte(o, 'script'), duree: nombreRequis(o, 'duree'), mouvement: texte(o, 'mouvement'), ambiance: texte(o, 'ambiance'),
         fond: texte(o, 'fond'), transparent: o.transparent === true ? true : undefined, largeur: nombre(o, 'largeur'), hauteur: nombre(o, 'hauteur'), ips: nombre(o, 'ips'), fichier: texte(o, 'fichier'),
         qualite: texte(o, 'qualite'), zone: texte(o, 'zone')?.split(',').map(Number),
-        gestes: texte(o, 'gestes'), son: texte(o, 'son'), debut: nombre(o, 'debut'), parametres: parametresDe(o), instants: texte(o, 't')?.split(',').map(Number),
+        gestes: texte(o, 'gestes'), visage: texte(o, 'visage'), voix: texte(o, 'voix'), son: texte(o, 'son'), debut: nombre(o, 'debut'), parametres: parametresDe(o), instants: texte(o, 't')?.split(',').map(Number),
       });
       return (await import('./generation/trois_d.ts')).scene3d(nom!, demande as Demande);
     },
@@ -205,14 +220,19 @@ const COMMANDES: Record<string, Commande> = {
     })),
   },
   voix: {
-    usage: 'voix <projet> --texte "…" --fichier nom [--voix …] [--langue fr] [--style "…"]', aide: 'Voix off avec calage au mot ; `rude voix --liste` montre les voix', args: 0,
-    options: { texte: T, fichier: T, voix: T, langue: T, style: T, graine: T, liste: B },
+    usage: 'voix <projet> --texte "… [pause 0.6] …" --fichier nom [--voix …] [--langue fr] [--style "…"] [--debit 0.9] [--reprendre medias/voix.wav] [--sans-controle]', aide: 'Voix off avec calage au mot, relue à l’écoute ; `rude voix --liste` montre les voix', args: 0,
+    options: { texte: T, fichier: T, voix: T, langue: T, style: T, graine: T, liste: B, debit: T, reprendre: T, 'sans-controle': B },
     faire: async ([nom], o) => {
       const son = await import('./generation/son.ts');
       if (o.liste) return son.VOIX;
       if (!nom) throw new ErreurRude('Projet manquant');
-      return son.genererVoix(nom, sansVide({ texte: requis(o, 'texte'), fichier: requis(o, 'fichier'), voix: texte(o, 'voix'), langue: texte(o, 'langue'), style: texte(o, 'style'), graine: nombre(o, 'graine') }));
+      return son.genererVoix(nom, sansVide({ texte: requis(o, 'texte'), fichier: requis(o, 'fichier'), voix: texte(o, 'voix'), langue: texte(o, 'langue'), style: texte(o, 'style'), graine: nombre(o, 'graine'), debit: nombre(o, 'debit'), reprendre: texte(o, 'reprendre'), controle: o['sans-controle'] ? false : undefined }));
     },
+  },
+  dialogue: {
+    usage: 'dialogue <projet> --texte dialogue.txt|json --fichier nom [--langue fr] [--enchainement 0.25] [--debit 0.9] [--reprendre medias/d.wav] [--sans-controle]', aide: 'Plusieurs voix en un seul son, une réplique « voix: texte » par ligne ; chaque mot porte son locuteur', args: 1,
+    options: { texte: T, fichier: T, langue: T, graine: T, debit: T, reprendre: T, enchainement: T, 'sans-controle': B },
+    faire: async ([nom], o) => (await import('./generation/son.ts')).genererDialogue(nom!, sansVide({ texte: requis(o, 'texte'), fichier: requis(o, 'fichier'), langue: texte(o, 'langue'), graine: nombre(o, 'graine'), debit: nombre(o, 'debit'), reprendre: texte(o, 'reprendre'), enchainement: nombre(o, 'enchainement'), controle: o['sans-controle'] ? false : undefined })),
   },
   musique: {
     usage: 'musique <projet> --prompt "…" --duree 30 --fichier nom [--graine n]', aide: 'Musique (prompt en anglais)', args: 1,
@@ -264,9 +284,9 @@ const COMMANDES: Record<string, Commande> = {
     faire: async ([nom], o) => (await import('./montage/index.ts')).derusher(nom!, sansVide({ source: requis(o, 'source'), rythme: texte(o, 'rythme') as 'naturel' | 'serre' | undefined })),
   },
   assembler: {
-    usage: 'assembler <projet> --plan montages/rush.json [--debut 0] [--zooms] [--suivre-visage] [--transitions fondu:0.2] [--remplacer]', aide: 'Pose le plan de coupe dans projet.json', args: 1,
-    options: { plan: T, debut: T, zooms: B, 'suivre-visage': B, transitions: T, remplacer: B },
-    faire: async ([nom], o) => (await import('./montage/index.ts')).assembler(nom!, sansVide({ plan: requis(o, 'plan'), debut: nombre(o, 'debut'), zooms: o.zooms === true, suivreVisage: o['suivre-visage'] === true, transitions: texte(o, 'transitions'), remplacer: o.remplacer === true })),
+    usage: 'assembler <projet> --plan montages/rush.json [--debut 0] [--zooms] [--suivre-visage] [--transitions fondu:0.2] [--remplacer] [--source medias/rush-nettoye.mov]', aide: 'Pose le plan de coupe dans projet.json', args: 1,
+    options: { plan: T, debut: T, zooms: B, 'suivre-visage': B, transitions: T, remplacer: B, source: T },
+    faire: async ([nom], o) => (await import('./montage/index.ts')).assembler(nom!, sansVide({ plan: requis(o, 'plan'), debut: nombre(o, 'debut'), zooms: o.zooms === true, suivreVisage: o['suivre-visage'] === true, transitions: texte(o, 'transitions'), remplacer: o.remplacer === true, source: texte(o, 'source') })),
   },
   nettoyer: {
     usage: 'nettoyer <projet> --source medias/rush.mov [--force leger|fort] [--fichier nom]', aide: 'Débruite et met en valeur la voix, sans toucher à l’image', args: 1,
@@ -282,6 +302,11 @@ const COMMANDES: Record<string, Commande> = {
     usage: 'rythme <projet> --son medias/a.wav', aide: 'Tempo, temps, attaques et énergie d’un son : analyses/<média>.rythme.json, lu par les calques `code`', args: 1,
     options: { son: T },
     faire: async ([nom], o) => (await import('./montage/rythme.ts')).analyserRythme(nom!, requis(o, 'son')),
+  },
+  'ajuster-musique': {
+    usage: 'ajuster-musique <projet> --source medias/m.wav --duree 42 [--fichier nom]', aide: 'La musique à la durée exacte, recoupée sur ses temps, vraie fin gardée', args: 1,
+    options: { source: T, duree: T, fichier: T },
+    faire: async ([nom], o) => (await import('./montage/ajuster-musique.ts')).ajusterMusique(nom!, sansVide({ source: requis(o, 'source'), duree: nombreRequis(o, 'duree'), fichier: texte(o, 'fichier') })),
   },
   reperer: {
     usage: 'reperer <projet> --source medias/rush.mov [--nombre 20] [--duree 2]', aide: 'Meilleurs moments d’un rush sans paroles : analyses/<média>.moments.json et une planche à regarder', args: 1,
@@ -330,6 +355,15 @@ const COMMANDES: Record<string, Commande> = {
       const f = texte(o, 'textes');
       const textes = f ? (JSON.parse(readFileSync(resolve(f), 'utf8')) as string[]) : undefined;
       return (await import('./langue/index.ts')).traduire(nom!, sansVide({ vers: requis(o, 'vers'), source: texte(o, 'source'), textes }));
+    },
+  },
+  doubler: {
+    usage: 'doubler <projet> --vers en [--textes lignes.json] [--voix aiden] [--nom nouveau]', aide: 'Copie du projet doublée en voix de synthèse, sous-titres recalés ; --textes : un texte par segment', args: 1,
+    options: { vers: T, textes: T, voix: T, nom: T },
+    faire: async ([nom], o) => {
+      const f = texte(o, 'textes');
+      const textes = f ? (JSON.parse(readFileSync(resolve(f), 'utf8')) as string[]) : undefined;
+      return (await import('./langue/doubler.ts')).doubler(nom!, sansVide({ vers: requis(o, 'vers'), textes, voix: texte(o, 'voix'), projet: texte(o, 'nom') }));
     },
   },
   exporter: {
@@ -388,7 +422,7 @@ const COMMANDES: Record<string, Commande> = {
       instantaner(projets.dossierDe(nom!));
       const r = await r2.rendre(nom!,sansVide({ brouillon: o.brouillon === true || qualite === 'brouillon' ? true : undefined, qualite, codec, transparent: transparent || undefined, format: texte(o, 'format'), de: nombre(o, 'de'), a: nombre(o, 'a'), sousTitres: texte(o, 'sous-titres'), sortie: texte(o, 'sortie') }));
       const p = projets.lireProjet(nom!);
-      const controle = await (await import('./rendu/exporter.ts')).controlerRendu(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: p.sons.length > 0, extrait: o.a !== undefined }, { transparent });
+      const controle = await (await import('./rendu/exporter.ts')).controlerRendu(r.fichier, { duree: r.duree, largeur: r.largeur, hauteur: r.hauteur, sonAttendu: r.sonAttendu, extrait: o.a !== undefined }, { transparent });
       return { ...r, controle };
     },
   },
@@ -420,6 +454,13 @@ const COMMANDES: Record<string, Commande> = {
     options: { source: T, image: B, son: B, t: T, de: T, a: T },
     faire: async ([nom], o) => (await import('./rendu/exporter.ts')).extraire(nom!, sansVide({
       source: requis(o, 'source'), image: o.image === true ? true : undefined, son: o.son === true ? true : undefined, t: nombre(o, 't'), de: nombre(o, 'de'), a: nombre(o, 'a'),
+    })),
+  },
+  'monter-ecran': {
+    usage: 'monter-ecran <projet> --source medias/ecran.mov [--visage medias/moi.mov] [--zoom 2] [--temps-morts couper|accelerer|garder] [--ondes] [--fond "#1e2a4a,#4a2d6b"]', aide: 'Capture d’écran en démonstration : zooms sur l’action, temps morts resserrés, cadre et fond', args: 1,
+    options: { source: T, visage: T, zoom: T, 'temps-morts': T, ondes: B, fond: T },
+    faire: async ([nom], o) => (await import('./montage/ecran.ts')).monterEcran(nom!, sansVide({
+      source: requis(o, 'source'), visage: texte(o, 'visage'), zoom: nombre(o, 'zoom'), tempsMorts: texte(o, 'temps-morts'), ondes: o.ondes === true, fond: texte(o, 'fond'),
     })),
   },
   controler: {

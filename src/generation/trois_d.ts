@@ -10,6 +10,7 @@ import { cheminMedia, dossierDe, ecrireFiche, lireProjet, nouveauMedia, type Med
 import { avecVerrou } from '../noyau/verrou.ts';
 import { detourer, retoucherImage } from './atelier.ts';
 import { calculerGestes } from './gestes.ts';
+import { calculerVisage } from './visage.ts';
 
 export const MOUVEMENTS = ['fixe', 'balancier', 'orbite', 'approche', 'recul', 'flottement', 'tourniquet', 'travelling'] as const;
 export const QUALITES_SCENE = ['rapide', 'standard', 'haute'] as const;
@@ -342,6 +343,10 @@ export interface DemandeScene {
   son?: string;
   debut?: number;
   parametres?: Record<string, unknown>;
+  /** JSON du projet : où sont les yeux et la bouche du modèle. Les yeux clignent, la bouche suit `voix`. */
+  visage?: string;
+  /** Fichier de voix, ou `id` d'une piste de `sons` : la bouche suit son volume et les mots de sa fiche. */
+  voix?: string;
   /** Aperçu de ces instants dans rendus/, au lieu de la vidéo. */
   instants?: number[];
 }
@@ -364,7 +369,10 @@ export function preparerScene(nom: string, d: DemandeScene) {
     if (d.zone.length !== 2 || !(debut >= 0 && fin <= 1 && fin - debut >= 0.05)) throw new ErreurRude(`Zone invalide : ${d.zone.join(',')}`, 'Deux fractions de la hauteur, début puis fin : 0.25,0.78.');
   }
   if (d.gestes !== undefined && d.glb === undefined) throw new ErreurRude('--gestes demande un modèle articulé', 'Donnez --glb, créé par rude articuler.');
-  if (d.gestes === undefined && (d.son !== undefined || d.debut !== undefined || d.parametres !== undefined)) throw new ErreurRude('--son, --debut et --parametres ne servent qu’avec --gestes');
+  if (d.gestes === undefined && (d.son !== undefined || d.parametres !== undefined)) throw new ErreurRude('--son et --parametres ne servent qu’avec --gestes');
+  if (d.debut !== undefined && d.gestes === undefined && d.voix === undefined) throw new ErreurRude('--debut ne sert qu’avec --gestes ou --voix');
+  if (d.visage !== undefined && d.glb === undefined) throw new ErreurRude('--visage demande un modèle', 'Donnez --glb.');
+  if (d.voix !== undefined && d.visage === undefined) throw new ErreurRude('--voix demande --visage', 'Le JSON dit où est la bouche.');
   if (d.instants && (!d.instants.length || d.instants.some((t) => !Number.isFinite(t) || t < 0 || t > d.duree))) throw new ErreurRude('Instants invalides', `Secondes de 0 à ${d.duree}, séparées par des virgules.`);
   const format = lireProjet(nom).format;
   const largeur = d.largeur ?? format.largeur;
@@ -393,7 +401,8 @@ export function scene3d(nom: string, d: DemandeScene & { instants?: undefined })
 export function scene3d(nom: string, d: DemandeScene): Promise<Media | { fichier: string }>;
 export async function scene3d(nom: string, d: DemandeScene): Promise<Media | { fichier: string }> {
   const scene = preparerScene(nom, d);
-  const gestes = d.gestes === undefined ? undefined : await calculerGestes(nom, d, scene.images, scene.ips);
+  const gestes = d.gestes === undefined ? undefined : await calculerGestes(nom, { ...d, ...(d.son === undefined ? { debut: undefined } : {}) }, scene.images, scene.ips);
+  const visage = d.visage === undefined ? undefined : await calculerVisage(nom, { visage: d.visage, voix: d.voix, debut: d.debut }, scene.images, scene.ips);
   // Images demandées pour un aperçu, numérotées à partir de 1.
   const choix = d.instants?.map((t) => Math.min(scene.images, Math.round(t * scene.ips) + 1));
   const blender = lireConfig().blender;
@@ -403,16 +412,19 @@ export async function scene3d(nom: string, d: DemandeScene): Promise<Media | { f
   return avecVerrou(`scène 3D ${base}`, () => dansUnDossierProvisoire(async (dossier) => {
     const debut = Date.now();
     const demande = join(dossier, 'demande.json');
-    writeFileSync(demande, JSON.stringify({ ...scene, gestes, choix, dossier, polices: join(RACINE, 'polices') }));
-    await lancer(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '--python', join(RACINE, 'blender/scene.py'), '--', demande], {
+    writeFileSync(demande, JSON.stringify({ ...scene, gestes, visage, choix, dossier, polices: join(RACINE, 'polices') }));
+    const { sortie } = await lancer(blender, ['-b', '--factory-startup', '--python-exit-code', '1', '--python', join(RACINE, 'blender/scene.py'), '--', demande], {
       surLigne: relayer, delaiMs: 60 * 60_000,
     });
+    // Glissement réel des pieds posés, mesuré par Blender ; « parcours » : distance avancée.
+    const mesure = /^rude-pieds:(.*)$/m.exec(sortie.toString())?.[1];
+    const pieds = mesure ? { pieds: JSON.parse(mesure) as { glissement: number; parcours: number } } : {};
     if (choix) {
       const fichier = join(dossierDe(nom), 'rendus', `scene-${base}.png`);
       mkdirSync(join(dossierDe(nom), 'rendus'), { recursive: true });
       const colonnes = Math.min(choix.length, 5);
       await ffmpeg(['-start_number', '1', '-i', join(dossier, '%04d.png'), '-vf', `scale=${choix.length === 1 ? 'iw' : 360}:-2,tile=${colonnes}x${Math.ceil(choix.length / colonnes)}`, '-frames:v', '1', fichier]);
-      return { fichier };
+      return { fichier, ...pieds };
     }
     const { chemin, relatif } = nouveauMedia(nom, base, scene.transparent ? 'mov' : 'mp4');
     dire('encodage');
@@ -424,8 +436,8 @@ export async function scene3d(nom: string, d: DemandeScene): Promise<Media | { f
     const mesures = { duree: scene.images / scene.ips, largeur: scene.largeur, hauteur: scene.hauteur };
     ecrireFiche(chemin, {
       fichier: relatif, outil: scene.qualite === 'haute' ? 'Blender Cycles' : 'Blender EEVEE', cree: new Date().toISOString(), ...mesures,
-      demande: { ...d, mouvement: scene.mouvement, ambiance: scene.ambiance, qualite: scene.qualite, secondesDeCalcul: Math.round((Date.now() - debut) / 1000) },
+      demande: { ...d, mouvement: scene.mouvement, ambiance: scene.ambiance, qualite: scene.qualite, secondesDeCalcul: Math.round((Date.now() - debut) / 1000), ...pieds },
     });
-    return { source: relatif, chemin, ...mesures };
+    return { source: relatif, chemin, ...mesures, ...pieds };
   }));
 }

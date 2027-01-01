@@ -347,12 +347,32 @@ def influence(p, noms, os):
                 lignee = etage(fils)
                 ecart = np.min([distance(n) for n in noms if n not in lignee], axis=0) - np.min([distance(n) for n in lignee], axis=0)
                 if "zone" in os[fils]:
-                    ecart = os[fils]["zone"] - np.min([distance(n) for n in lignee], axis=0)
+                    proche = np.min([distance(n) for n in lignee], axis=0)
+                    ecart = os[fils]["zone"] - proche
+                    # Deux jambes côte à côte : chacune s'arrête à mi-chemin de l'autre.
+                    freres = [y for x in noms if x != fils and os[x].get("parent") == pere and "zone" in os[x] for y in etage(x)]
+                    if freres:
+                        ecart = np.minimum(ecart, np.min([distance(n) for n in freres], axis=0) - proche)
                 u = np.clip((ecart + souple) / (2 * souple), 0, 1)
                 part = part * u * u * (3 - 2 * u)
             passe = w[:, rang[pere]] * part
             w[:, rang[fils]] = passe
             w[:, rang[pere]] -= passe
+
+    # Sous la cheville, tout suit le pied : un talon ou une pointe hors de sa « zone » resterait collé au bassin et s'étirerait.
+    pieds = [n for n in noms if n.startswith("pied")]
+    for n in pieds:
+        a, b = v(n, "de"), v(n, "a")
+        souple = os[n].get("souplesse", 0.06)
+        d = distance(n)
+        t = np.clip((a[2] - p[:, 2] + souple) / (2 * souple), 0, 1)
+        u = np.clip((2 * np.linalg.norm(b - a) - d) / souple, 0, 1)
+        for autre in pieds:
+            if autre != n:
+                u = u * np.clip((distance(autre) - d + souple) / (2 * souple), 0, 1)
+        m = t * t * (3 - 2 * t) * u
+        w *= (1 - m)[:, None]
+        w[:, rang[n]] += m
     return w
 
 

@@ -185,8 +185,12 @@ export interface Rythme {
   source: string;
   taille: number;
   modifie: number;
+  /** Empreinte du contenu ; absente des analyses anciennes, jugées alors sur `modifie`. */
+  empreinte?: string;
   duree: number;
   tempo: number;
+  /** Présent si le morceau change de tempo : ses extrêmes ; `tempo` n'est alors que le plus fréquent. */
+  variable?: { min: number; max: number };
   temps: number[];
   attaques: { t: number; force: number }[];
   /** Valeurs d'enveloppe par seconde ; la valeur i est à i / cadence. */
@@ -255,6 +259,8 @@ export interface StyleSousTitres {
   fond?: Couleur;
   /** Mots ou expressions mis en couleur ; accents et casse ignorés. */
   accents?: { mots: string[]; couleur: Couleur };
+  /** Dialogue : couleur des mots de chaque locuteur, ex. `{ "claire": "#7dd3fc" }`. */
+  locuteurs?: Record<string, Couleur>;
   /** Arrivée de chaque écran. `bandeau` : fondu par défaut ; les autres : aucune. */
   entree?: 'aucune' | 'fondu' | 'rebond' | 'montee';
   /** Un écran trop haut est découpé en plusieurs. `bandeau` : 2 par défaut. */
@@ -310,9 +316,10 @@ export interface Projet {
   effets?: Effets;
 }
 
-export interface Mot { texte: string; debut: number; fin: number }
+/** `locuteur` : qui parle, dans un dialogue. */
+export interface Mot { texte: string; debut: number; fin: number; locuteur?: string }
 export interface Segment { texte: string; debut: number; fin: number; mots: Mot[] }
-export interface SousTitres { langue: string; segments: Segment[] }
+export interface SousTitres { langue: string; segments: Segment[]; /** Mots voulus par `corriger`, que `relire` ne dit pas inconnus. */ corriges?: string[] }
 
 /** Fiche enregistrée à côté de chaque média généré : `<fichier>.json`. */
 export interface Fiche {
@@ -333,6 +340,8 @@ export interface Fiche {
   /** Voix : texte dit et langue. */
   texte?: string;
   langue?: string;
+  /** Voix : les morceaux dits l'un après l'autre (secondes dans le fichier, `n` mots), pour `--reprendre`. */
+  morceaux?: { cle: string; texte: string; de: number; a: number; n: number; graine: number }[];
 }
 
 /** Résultat de `rude analyser` : analyses/<média>.json. Tous les temps sont ceux de la source. */
@@ -344,11 +353,11 @@ export interface Analyse {
   segments: Segment[];
   silences: { debut: number; fin: number }[];
   /** Euh, faux départs, phrases redites : candidats à la coupe, jamais coupés sans décision. */
-  hesitations: { debut: number; fin: number; texte: string; genre: 'tic' | 'faux-depart' | 'reprise' }[];
+  hesitations: { debut: number; fin: number; texte: string; /** `reprise` : redite ; `a-verifier` : répétition peut-être voulue, jamais coupée d'office. */ genre: 'tic' | 'faux-depart' | 'reprise' | 'a-verifier' }[];
   /** Changements de plan dans l'image. */
   plans: number[];
-  /** Visage principal, environ 5 mesures par seconde : centre et taille en fractions du cadre. */
-  visages: { t: number; x: number; y: number; largeur: number; hauteur: number }[];
+  /** Visage principal, environ 5 mesures par seconde : centre et taille en fractions du cadre. `autre` : le second, quand il est là. */
+  visages: { t: number; x: number; y: number; largeur: number; hauteur: number; autre?: { x: number; y: number; largeur: number; hauteur: number } }[];
   son?: { volume: number; crete: number; bruit: number };
   image?: { luminosite: number; contraste: number; saturation: number; etalonnageConseille: Etalonnage };
   conseils: string[];

@@ -45,7 +45,7 @@ describe('gestes', () => {
   test('une pose par image, avec le temps et les paramètres', async () => {
     const gestes = module('a.mjs', "export const ancres = ['pied'];\nexport const pose = ({ t, p, duree, parametres }) => ({ tete: { x: t * parametres.v, y: p, dz: duree } });\n");
     const g = await calculerGestes('essai', { gestes, parametres: { v: 10 } }, 3, 10);
-    assert.deepEqual(g, { ancres: ['pied'], poses: [0, 1, 2].map((i) => ({ tete: { x: (i / 10) * 10, y: i / 2, dz: 0.3 } })) });
+    assert.deepEqual(g, { ancres: ['pied'], appuis: [['pied'], ['pied'], ['pied']], poses: [0, 1, 2].map((i) => ({ tete: { x: (i / 10) * 10, y: i / 2, dz: 0.3 } })) });
   });
   test('erreurs lisibles', async () => {
     const refus = (code: string, motif: RegExp, nom: string) => assert.rejects(calculerGestes('essai', { gestes: module(nom, code) }, 2, 10), motif);

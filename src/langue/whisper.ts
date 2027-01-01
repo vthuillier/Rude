@@ -38,7 +38,8 @@ export function motsDeJetons(segments: { tokens: Jeton[] }[]): Mot[] {
   });
 }
 
-export async function ecouter(source: string, langue = 'auto'): Promise<{ langue: string; mots: Mot[] }> {
+/** `sansVerrou` : l'appelant le tient déjà. */
+export async function ecouter(source: string, langue = 'auto', { sansVerrou = false } = {}): Promise<{ langue: string; mots: Mot[] }> {
   if (!existsSync(source)) throw new ErreurRude(`Fichier introuvable : ${source}`);
   const modele = lireConfig().modeles.whisper;
   if (!existsSync(modele)) throw new ErreurRude(`Modèle whisper absent : ${modele}`);
@@ -46,13 +47,14 @@ export async function ecouter(source: string, langue = 'auto'): Promise<{ langue
   try {
     const wav = join(dossier, 'son.wav');
     await ffmpeg(['-i', source, '-vn', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav]);
-    return await avecVerrou('transcription', async () => {
+    const transcrire = async () => {
       dire('transcription');
       const sortie = join(dossier, 'resultat');
       await lancer('whisper-cli', ['-m', modele, '-f', wav, '-l', langue, '-ojf', '-of', sortie, '-np', '-sns'], { delaiMs: 60 * 60_000 });
       const d = JSON.parse(readFileSync(`${sortie}.json`, 'latin1')) as { result: { language: string }; transcription: { tokens: Jeton[] }[] };
       return { langue: d.result.language, mots: motsDeJetons(d.transcription) };
-    });
+    };
+    return await (sansVerrou ? transcrire() : avecVerrou('transcription', transcrire));
   } finally {
     rmSync(dossier, { recursive: true, force: true });
   }

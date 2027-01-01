@@ -1,13 +1,14 @@
 // Voir un fichier vidéo tel qu'il est : planche d'instants, ou image avant et après chaque changement de plan.
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { createCanvas, loadImage, type Image } from '@napi-rs/canvas';
 import { dossierProjets } from '../noyau/config.ts';
 import { ErreurRude } from '../noyau/erreurs.ts';
 import { dire, lancer } from '../noyau/processus.ts';
 import { cheminMedia, dossierDe, lireProjet } from '../noyau/projet.ts';
 import { PREFIXE } from '../rendu/habillage.ts';
+import { destination } from '../rendu/index.ts';
 import { fonte } from '../rendu/polices.ts';
 import { couvreTout } from './verifier.ts';
 
@@ -37,7 +38,9 @@ function cible(quoi: string, source?: string): { fichier: string; projet?: strin
   lireProjet(quoi);
   const rendus = join(dossierDe(quoi), 'rendus');
   const videos = existsSync(rendus)
-    ? readdirSync(rendus).filter((f) => /\.(mp4|mov)$/i.test(f) && !f.startsWith('.') && !f.includes('-extrait'))
+    ? readdirSync(rendus).filter((f) => /\.(mp4|mov)$/i.test(f) && !f.startsWith('.') && !f.includes('-extrait')
+        // Les extraits de `gif` d'avant s'appelaient « <projet>-<de>-<a> ».
+        && !(f.startsWith(`${quoi}-`) && /^[\d.]+-[\d.]+\.mp4$/.test(f.slice(quoi.length + 1))))
       .map((f) => join(rendus, f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)
     : [];
   if (!videos.length) throw new ErreurRude(`Aucun rendu dans le projet « ${quoi} »`, `rude rendre ${quoi} --brouillon, ou --source medias/…`);
@@ -136,18 +139,23 @@ export async function regarder(quoi: string, o: OptionsRegard = {}) {
       x.fillStyle = '#ffffff';
       x.fillText(v.legende, px + l / 2, py + h + legende / 2);
     });
-    mkdirSync(dirname(sortie), { recursive: true });
     writeFileSync(sortie, await toile.encode('png'));
   };
 
   const base = basename(fichier, extname(fichier));
   const dossier = projet ? join(dossierDe(projet), 'rendus') : join(tmpdir(), 'rude-regard');
-  const sortie = o.sortie ? resolve(o.sortie) : join(dossier, `${base}-${o.coupes ? 'coupes' : 'regard'}.png`);
+  // Vérifiée avant d'écrire : ni un média, ni la vidéo regardée.
+  const ecrire = (demandee: string) => {
+    const f = destination(projet, demandee, '');
+    if (existsSync(f) && realpathSync.native(f) === realpathSync.native(fichier)) throw new ErreurRude(`--sortie ne remplace pas la vidéo regardée : ${demandee}`);
+    return f;
+  };
+  const sortie = ecrire(o.sortie ?? join(dossier, `${base}-${o.coupes ? 'coupes' : 'regard'}.png`));
   // Beaucoup de coupes : plusieurs planches, la suite numérotée « -2 », « -3 »…
   const taille = o.coupes ? 2 * parPlanche : vues.length;
   const fichiers: string[] = [];
   for (let i = 0; i < vues.length; i += taille) {
-    const f = i ? sortie.replace(/(\.png)?$/i, `-${i / taille + 1}.png`) : sortie;
+    const f = i ? ecrire(sortie.replace(/(\.png)?$/i, `-${i / taille + 1}.png`)) : sortie;
     await planche(i, vues.slice(i, i + taille), f);
     fichiers.push(f);
   }

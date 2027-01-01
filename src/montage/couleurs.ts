@@ -2,7 +2,7 @@
 // la conversion, courbe de rendu des hautes lumières comprise, est calculée ici dans une table .cube.
 import { writeFileSync } from 'node:fs';
 
-export type Source = 'hlg' | 'pq' | 'sdr2020';
+export type Source = 'hlg' | 'pq' | 'sdr2020' | 'applelog';
 
 /** Blanc de référence d'une image HDR, en cd/m² (BT.2408). */
 const BLANC = 203;
@@ -24,19 +24,29 @@ function lumiere(genre: 'hlg' | 'pq', r: number, g: number, b: number): [number,
   return [x * gain, y * gain, z * gain];
 }
 
+/** Apple Log (livre blanc « Apple Log Profile ») : signal vers réflectance de la scène, BT.2020 ; 0,18 = gris moyen. */
+export function appleLog(p: number): number {
+  const R0 = -0.05641088, Rt = 0.01, c = 47.28711236, beta = 0.00964052, gamma = 0.08550479, delta = 0.69336945;
+  if (p >= c * (Rt - R0) ** 2) return 2 ** ((p - delta) / gamma) - beta;
+  return p > 0 ? Math.sqrt(p / c) + R0 : R0;
+}
+
 /** Courbe des hautes lumières : identité jusqu'au genou, puis montée douce qui atteint 1 à la crête. */
-function tasser(x: number): number {
+function tasser(x: number, crete = CRETE): number {
   if (x <= GENOU) return x;
-  const u = (x - GENOU) / (1 - GENOU), max = (CRETE - GENOU) / (1 - GENOU);
+  const u = (x - GENOU) / (1 - GENOU), max = (crete - GENOU) / (1 - GENOU);
   return GENOU + (1 - GENOU) * Math.min(1, (u * (1 + u / (max * max))) / (1 + u));
 }
 
 export function convertir(genre: Source, r: number, g: number, b: number): [number, number, number] {
-  let v: [number, number, number] = genre === 'sdr2020' ? [r ** 2.4, g ** 2.4, b ** 2.4] : (lumiere(genre, r, g, b).map((n) => n / BLANC) as [number, number, number]);
+  // Apple Log : la réflectance 1 (blanc diffus) tient le rôle du blanc de référence HDR.
+  let v: [number, number, number] = genre === 'sdr2020' ? [r ** 2.4, g ** 2.4, b ** 2.4]
+    : genre === 'applelog' ? [r, g, b].map((n) => Math.max(0, appleLog(n))) as [number, number, number]
+    : (lumiere(genre, r, g, b).map((n) => n / BLANC) as [number, number, number]);
   if (genre !== 'sdr2020') {
     // Appliquée à la composante la plus forte : la teinte ne vire pas.
     const fort = Math.max(...v);
-    if (fort > 0) { const f = tasser(fort) / fort; v = [v[0] * f, v[1] * f, v[2] * f]; }
+    if (fort > 0) { const f = tasser(fort, genre === 'applelog' ? appleLog(1) : CRETE) / fort; v = [v[0] * f, v[1] * f, v[2] * f]; }
   }
   const [x, y, z] = v;
   const lineaire = [

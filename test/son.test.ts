@@ -278,7 +278,7 @@ test('ponctuer : un bruit par entrée qui bouge, sommet au milieu du passage, sa
   ecrireProjet({ ...creerProjet('points', 'points', 'short'), calques: [forme('tete', 0, 'zoom'), forme('a', 2, 'glisser-haut'), forme('double', 2, 'balayage-droite'), forme('doux', 4, 'fondu'), forme('b', 6, 'balayage-bas')] });
   const r = ponctuer('points', {});
   assert.deepEqual(r.ajoutes.map((x) => x.id), ['sfx_tete', 'sfx_a', 'sfx_b']);
-  assert.deepEqual(r.ignores, ['double']);
+  assert.deepEqual(r.ignores, [{ calque: 'double', raison: 'un autre bruit tombe au même moment' }, { calque: 'doux', raison: 'entrée « fondu » silencieuse' }]);
   const fiche = (s: PisteSon) => lireFiche(join(dossierDe('points'), s.source))!;
   assert.deepEqual(r.ajoutes.map((x) => x.source), ['medias/sfx-whoosh-1.wav', 'medias/sfx-whoosh-2.wav', 'medias/sfx-swoosh-papier-1.wav']);
   for (const [id, milieu] of [['sfx_tete', 0.2], ['sfx_a', 2.2], ['sfx_b', 6.2]] as const) {
@@ -300,6 +300,18 @@ test('ponctuer : un bruit par entrée qui bouge, sommet au milieu du passage, sa
   const refait = ponctuer('points', { type: 'pop', gain: -20, remplacer: true });
   assert.deepEqual([refait.ajoutes.length, refait.retires, lireProjet('points').sons.length], [3, 3, 3]);
   assert.deepEqual(lireProjet('points').sons.map((s) => [s.source, s.gain]), [1, 2, 3].map((g) => [`medias/sfx-pop-${g}.wav`, -20]));
+});
+
+test('ponctuer : les habillages à entrée marquée sonnent, les autres sont listés avec la raison, sans doublon à la relance', () => {
+  const habillage = (id: string, element: string, debut: number, parametres: Record<string, unknown> = {}): Calque => ({ id, type: 'code', module: `rude:habillage/${element}`, parametres, debut, duree: 2 });
+  ecrireProjet({ ...creerProjet('habilles', 'habilles', 'short'), calques: [habillage('t', 'titre', 0), habillage('n', 'compteur', 3), habillage('p', 'progression', 0), habillage('pose', 'compteur', 6, { depart: 'pose' })] });
+  const r = ponctuer('habilles', {});
+  assert.deepEqual(r.ajoutes.map((x) => [x.calque, x.source, x.sommet]), [['t', 'medias/sfx-whoosh-1.wav', 0.2], ['n', 'medias/sfx-pop-1.wav', 3.2]]);
+  assert.deepEqual(r.ignores.map((x) => x.calque), ['p', 'pose']);
+  assert.ok(r.ignores.every((x) => x.raison));
+  const encore = ponctuer('habilles', {});
+  assert.deepEqual([encore.ajoutes, encore.ignores.length, lireProjet('habilles').sons.length], [[], 4, 2]);
+  assert.equal(ponctuer('habilles', { remplacer: true }).retires, 2);
 });
 
 test('ponctuer choisit le bruit d’après le passage, varie les graines et s’arrête à quatre fichiers par genre', () => {

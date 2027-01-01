@@ -1,7 +1,7 @@
 // Primitives de dessin vectoriel communes à `rude/infographie` et `rude/habillage`.
 import { convertSVGTextToPath, createCanvas, Path2D, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { borner, melanger } from './animation.ts';
-import { fonte } from './polices.ts';
+import { couvre, fonte, secoursDe } from './polices.ts';
 import { largeurDe } from './texte.ts';
 
 export interface Theme {
@@ -29,19 +29,43 @@ const traces = new Map<string, Path2D>();
 const EMOJI = /\p{Extended_Pictographic}/u;
 const echapper = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
+/** Ajoute à `p` le tracé d'un texte d'une seule police, décalé de `dx` (corps 100). */
+function convertir(p: Path2D, texte: string, poids: string, police: string, dx: number): void {
+  const svg = convertSVGTextToPath(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><text xml:space="preserve" font-family="${police.replaceAll('"', '')}" font-weight="${poids}" font-size="100">${echapper(texte)}</text></svg>`,
+  ).toString();
+  // Une lettre posée à l'origine n'a pas de `transform`.
+  for (const [, x = 0, y = 0, d] of svg.matchAll(/<path (?:transform="translate\(([-\d.e]+)(?:[ ,]+([-\d.e]+))?\)" )?d="([^"]+)"/g)) {
+    p.addPath(new Path2D(d), { a: 1, b: 0, c: 0, d: 1, e: Number(x) + dx, f: Number(y) });
+  }
+}
+
+/** Les morceaux d'une même police : la demandée, ou le secours pour ce qu'elle n'a pas. */
+function morceaux(texte: string, police: string): { texte: string; police: string; avant: string }[] {
+  const liste: { texte: string; police: string; avant: string }[] = [];
+  let avant = '';
+  for (const c of texte) {
+    // Vide : ni l'une ni l'autre ne l'a, le système choisit. Seul dans son morceau : deux signes voisins peuvent venir de deux polices.
+    const pol = couvre(police, c) ? police : couvre(secoursDe(police), c) ? secoursDe(police) : '';
+    const dernier = liste.at(-1);
+    if (pol && dernier?.police === pol) dernier.texte += c;
+    else liste.push({ texte: c, police: pol, avant });
+    avant += c;
+  }
+  return liste;
+}
+
 /** Tracé d'une ligne en corps 100, ligne de base à l'origine. */
 export function traceDe(texte: string, graisse: number, police: string): Path2D {
   const poids = fonte(graisse, 100, police).split(' ')[0];
   const cle = `${poids}|${police}|${texte}`;
   let p = traces.get(cle);
   if (p) return p;
-  const svg = convertSVGTextToPath(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><text xml:space="preserve" font-family="${police.replaceAll('"', '')}" font-weight="${poids}" font-size="100">${echapper(texte)}</text></svg>`,
-  ).toString();
   p = new Path2D();
-  // Une lettre posée à l'origine n'a pas de `transform`.
-  for (const [, x = 0, y = 0, d] of svg.matchAll(/<path (?:transform="translate\(([-\d.e]+)(?:[ ,]+([-\d.e]+))?\)" )?d="([^"]+)"/g)) {
-    p.addPath(new Path2D(d), { a: 1, b: 0, c: 0, d: 1, e: Number(x), f: Number(y) });
+  // La conversion s'arrête au premier changement de police : un morceau à la fois.
+  for (const m of morceaux(texte, police)) {
+    const pol = m.police || 'Poppins';
+    convertir(p, m.texte, pol === police ? poids! : String(fonte(graisse, 100, pol).split(' ')[0]), pol, m.avant ? largeurTexte(m.avant, graisse, 100, police) : 0);
   }
   if (traces.size > 2000) traces.clear();
   traces.set(cle, p);

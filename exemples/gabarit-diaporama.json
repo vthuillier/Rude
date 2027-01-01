@@ -1,0 +1,14 @@
+{
+  "titre": "Une semaine à la mer",
+  "surtitre": "Bretagne",
+  "photos": [
+    "medias/a.png",
+    {
+      "image": "medias/b.png",
+      "legende": "Le port"
+    },
+    "medias/c.png"
+  ],
+  "musique": "medias/musique.wav",
+  "fin": "À l’été prochain"
+}

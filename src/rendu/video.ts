@@ -74,7 +74,10 @@ export class Decodeur {
     this.#processus = spawn('ffmpeg', [
       '-hide_banner', '-nostdin', '-loglevel', 'error',
       ...decodeur, '-ss', (Number(r.depart.toFixed(4)) + saut).toFixed(4), '-i', source.fichier,
-      '-map', '0:v:0', '-vf', filtres.join(','), '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1',
+      '-map', '0:v:0', '-vf', filtres.join(','),
+      // Sans quoi, sur une source qui a une piste son, ffmpeg comble avec des doublons le temps d'avant la première
+      // image : après un saut, l'image k serait une image bien antérieure.
+      '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1',
     ], { stdio: ['ignore', 'pipe', 'pipe'] });
     this.#processus.stderr.setEncoding('utf8').on('data', (d: string) => { this.#erreurs = (this.#erreurs + d).slice(-2000); });
     this.#processus.on('error', (e) => { this.#erreurs = e.message; });

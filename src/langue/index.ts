@@ -10,7 +10,7 @@ import { corrigerSegments, lireRegle } from './corriger.ts';
 import { versSrt, versTxt, versVtt } from './formats.ts';
 import { lireSrtVtt } from './import.ts';
 import { traduireParOllama } from './ollama.ts';
-import { relireSegments, type Probleme } from './relire.ts';
+import { DUREE_MIN, relireSegments, type Probleme } from './relire.ts';
 import { decouper, ranger, repartir } from './segments.ts';
 import { ecouter } from './whisper.ts';
 
@@ -34,6 +34,15 @@ function enregistrer(nom: string, base: string, contenu: SousTitres): Resultat {
   return { fichier: relatif, segments: contenu.segments, ...(ancien ? { ancien } : {}) };
 }
 
+/** Un mot seul reste à l'écran assez longtemps pour être lu, s'il y a la place avant la suite. */
+function tenir(segments: Segment[], duree = Infinity): Segment[] {
+  return segments.map((s, i) => {
+    const mot = s.mots.length === 1 ? s.mots[0]! : undefined;
+    const fin = Math.round(Math.min(s.debut + DUREE_MIN, segments[i + 1]?.debut ?? Infinity, duree) * 1000) / 1000;
+    return mot && fin > s.fin ? { ...s, fin, mots: [{ ...mot, fin }] } : s;
+  });
+}
+
 /** Accepte un chemin du projet, un chemin absolu ou un simple nom comme « fr ». */
 function ouvrir(nom: string, source: string): SousTitres {
   let chemin = cheminMedia(nom, source);
@@ -53,7 +62,7 @@ function ouvrir(nom: string, source: string): SousTitres {
 export async function transcrire(nom: string, { source, langue, fichier }: { source: string; langue?: string; fichier?: string }): Promise<Resultat> {
   lireProjet(nom);
   const entendu = await ecouter(cheminMedia(nom, source), langue ?? 'auto');
-  return enregistrer(nom, nomSimple(fichier ?? source), { langue: entendu.langue, segments: ranger(decouper(entendu.mots)) });
+  return enregistrer(nom, nomSimple(fichier ?? source), { langue: entendu.langue, segments: tenir(ranger(decouper(entendu.mots))) });
 }
 
 /** Mots d'une voix, replacés sur la ligne de temps du projet selon `debut`, `depart`, `duree` et `vitesse`. */
@@ -64,6 +73,7 @@ export function placer(mots: Mot[], piste: Pick<PisteSon, 'debut' | 'depart' | '
   // Un mot coupé par le montage reste si sa plus grande partie s'entend.
   return mots.filter((m) => (m.debut + m.fin) / 2 >= depart && (m.debut + m.fin) / 2 < fin).map((m) => ({
     texte: m.texte,
+    ...(m.locuteur ? { locuteur: m.locuteur } : {}),
     debut: place(Math.max(m.debut, depart)),
     fin: place(Math.min(m.fin, fin)),
   }));
@@ -96,7 +106,7 @@ export async function sousTitrerProjet(nom: string): Promise<Resultat> {
   }
   // Découpage source par source : deux voix ne partagent jamais un segment.
   const segments: Segment[] = [...parSource.values()].flatMap((mots) => decouper(mots.sort((a, b) => a.debut - b.debut)));
-  const resultat = enregistrer(nom, projet.langue, { langue: projet.langue, segments: ranger(segments) });
+  const resultat = enregistrer(nom, projet.langue, { langue: projet.langue, segments: tenir(ranger(segments), dureeProjet(projet) || Infinity) });
   // Relu après les transcriptions, qui peuvent durer : on n'écrase pas un montage modifié entre-temps.
   const actuel = lireProjet(nom);
   if (!actuel.sousTitres) ecrireProjet({ ...actuel, sousTitres: { fichier: resultat.fichier } });
@@ -166,7 +176,9 @@ export async function corriger(nom: string, { source, remplacer = [], decaler = 
   const introuvables = regles.filter((_, i) => !comptes[i]).map((r) => r.ecrit);
   if (!decaler && introuvables.length === regles.length) throw new ErreurRude(`Introuvable dans les sous-titres : ${introuvables.join(', ')}`, 'Recopiez les mots tels qu’ils sont écrits (accents compris).');
   const ancien = garder(chemin)!;
-  ecrireJson(chemin, { ...lus, segments });
+  // Ce qui a été voulu à la main n'est plus « inconnu de la voix » pour `relire`.
+  const corriges = [...new Set([...(lus.corriges ?? []), ...regles.flatMap((r, i) => (comptes[i] ? r.cible : []))])];
+  ecrireJson(chemin, { ...lus, segments, ...(corriges.length ? { corriges } : {}) });
   return { fichier: dans, ancien, remplacements: comptes.reduce((a, b) => a + b, 0), introuvables, ...(decaler ? { decalage: decaler } : {}) };
 }
 
@@ -188,13 +200,18 @@ export async function chapitres(nom: string, { titres, source }: { titres: strin
   return { fichier: `rendus/${fichier}`, texte };
 }
 
-export async function relire(nom: string, { source }: { source?: string } = {}): Promise<{ ok: boolean; fichier: string; voixComparee: boolean; problemes: Probleme[] }> {
+export async function relire(nom: string, { source }: { source?: string } = {}): Promise<{ ok: boolean; fichier: string; voixComparee: boolean; problemes: Probleme[]; avertissements: Probleme[] }> {
   const projet = lireProjet(nom);
   const fichier = source ?? habituels(projet);
-  const { langue, segments } = ouvrir(nom, fichier);
+  const { langue, segments, corriges = [] } = ouvrir(nom, fichier);
   const textes = voixDuProjet(projet).map((v) => lireFiche(cheminMedia(nom, v.source))?.texte);
   // Un rush n'a pas de texte écrit, et une traduction n'a pas les mots de la voix.
   const voix = langue === projet.langue && textes.length && textes.every((t) => t) ? (textes as string[]) : undefined;
-  const problemes = relireSegments(segments, { duree: dureeProjet(projet), voix });
-  return { ok: !problemes.length, fichier, voixComparee: !!voix, problemes };
+  // Les modèles qui suivent la voix mot à mot : tous, sauf ceux qui montrent des phrases à lire.
+  const motAMot = !['classique', 'bandeau'].includes(projet.sousTitres?.style?.modele ?? 'karaoke');
+  const tous = relireSegments(segments, { duree: dureeProjet(projet), voix: voix && [...voix, ...corriges], motAMot });
+  // Mot à mot, la vitesse et la brièveté viennent de la parole : à signaler, sans refuser.
+  const leger = (p: Probleme) => motAMot && (p.genre === 'vitesse' || p.genre === 'court');
+  const problemes = tous.filter((p) => !leger(p));
+  return { ok: !problemes.length, fichier, voixComparee: !!voix, problemes, avertissements: tous.filter(leger) };
 }

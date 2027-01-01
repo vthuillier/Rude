@@ -1,7 +1,7 @@
 """Scène 3D animée. Lancé par :
     blender -b --factory-startup --python-exit-code 1 --python blender/scene.py -- <demande.json>
 
-Demande : {glb | texte | script, images, largeur, hauteur, ips, mouvement, ambiance, fond, transparent, qualite, zone, gestes, choix, polices, dossier}
+Demande : {glb | texte | script, images, largeur, hauteur, ips, mouvement, ambiance, fond, transparent, qualite, zone, gestes, visage, choix, polices, dossier}
 gestes : {ancres, poses} calculés par src/generation/gestes.ts, pour un modèle articulé. choix : seules images à rendre (aperçu).
 Écrit dossier/00001.png… (RGBA si transparent). La progression part sur stderr (préfixe « rude: »).
 
@@ -370,6 +370,123 @@ def etat(mouvement, i, n, est_texte):
     return e
 
 
+def teinte_autour(maillage, repos, image, ellipses):
+    """Couleur médiane de la texture juste au-dessus des yeux : celle que prend la paupière (linéaire)."""
+    import numpy as np
+    uv = maillage.uv_layers.active
+    largeur, hauteur = image.size
+    pixels = np.empty(largeur * hauteur * 4, np.float32)
+    image.pixels.foreach_get(pixels)
+    coords = np.empty(len(maillage.loops) * 2, np.float32)
+    uv.data.foreach_get("uv", coords)
+    sommets = np.empty(len(maillage.loops), np.int32)
+    maillage.loops.foreach_get("vertex_index", sommets)
+    p, c = repos[sommets], coords.reshape(-1, 2) % 1
+    choix = np.zeros(len(p), bool)
+    for e in ellipses:
+        dx, dz = (p[:, 0] - e["x"]) / e["rx"], (p[:, 2] - e["z"]) / e["rz"]
+        r = np.hypot(dx, dz)
+        choix |= (r > 1.2) & (r < 1.6) & (dz > 0) & (p[:, 1] < e["avant"])
+    if not choix.any():
+        return (0.2, 0.12, 0.08)
+    x, y = (c[choix, 0] * (largeur - 1)).astype(int), (c[choix, 1] * (hauteur - 1)).astype(int)
+    srgb = np.median(pixels.reshape(hauteur, largeur, 4)[y, x, :3], axis=0)
+    return tuple(float(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in srgb)
+
+
+def animer_visage(scene, v):
+    """Paupières et bouche peintes dans la matière, à l'endroit du modèle au repos : elles suivent la tête sans géométrie ajoutée."""
+    import numpy as np
+    bpy.context.view_layer.update()
+    ellipses = v.get("yeux", []) + ([v["bouche"]] if v.get("bouche") else [])
+    courbes = {nom: [] for nom in ("clignement", "ouverture", "largeur")}
+    for o in [o for o in scene.objects if o.type == "MESH"]:
+        maillage = o.data
+        repos = np.array([o.matrix_world @ s.co for s in maillage.vertices], np.float32)
+        # La face avant : devant le milieu de la tête à la hauteur de chaque ellipse.
+        for e in ellipses:
+            bande = repos[np.abs(repos[:, 2] - e["z"]) < e["rz"]]
+            e["avant"] = float((bande[:, 1].min() + bande[:, 1].max()) / 2) if len(bande) else 0.0
+        attribut = maillage.attributes.new("rude_repos", "FLOAT_VECTOR", "POINT")
+        attribut.data.foreach_set("vector", repos.ravel())
+        for m in maillage.materials:
+            mat = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if m and m.use_nodes else None
+            if mat is None:
+                continue
+            arbre = m.node_tree
+            entree = mat.inputs["Base Color"]
+            textures = next((n for n in arbre.nodes if n.type == "TEX_IMAGE" and n.image), None)
+            couleur = entree.links[0].from_socket if entree.is_linked else tuple(entree.default_value)
+            if v.get("peau"):
+                peau = lineaire(v["peau"])[:3]
+            elif textures and v.get("yeux"):
+                peau = teinte_autour(maillage, repos, textures.image, v["yeux"])
+            else:
+                peau = (0.2, 0.12, 0.08)
+            place = arbre.nodes.new("ShaderNodeAttribute")
+            place.attribute_name = "rude_repos"
+            p = ajouter(arbre, "ShaderNodeSeparateXYZ", i0=place.outputs["Vector"])
+            x, y, z = (p.outputs[k] for k in "XYZ")
+
+            def reglage(nom):
+                n = arbre.nodes.new("ShaderNodeValue")
+                courbes[nom].append(n.outputs[0])
+                return n.outputs[0]
+
+            def passage(valeur, de, a):
+                """0 sous « de », 1 au-dessus de « a » ; inversé si de > a."""
+                n = ajouter(arbre, "ShaderNodeMapRange", Value=valeur, From_Min=min(de, a), From_Max=max(de, a),
+                            To_Min=0.0 if de < a else 1.0, To_Max=1.0 if de < a else 0.0)
+                n.interpolation_type = "SMOOTHSTEP"
+                return n.outputs["Result"]
+
+            fois = lambda a, b: calcul(arbre, "MULTIPLY", a, b)
+            plus = lambda a, b: calcul(arbre, "ADD", a, b)
+            moins = lambda a, b: calcul(arbre, "SUBTRACT", a, b)
+
+            def teindre(masque, teinte):
+                nonlocal couleur
+                couleur = melange(arbre, masque, couleur, teinte if isinstance(teinte, bpy.types.NodeSocket) else (*teinte, 1.0))
+
+            if v.get("yeux"):
+                f = reglage("clignement")
+            for e in v.get("yeux", []):
+                dx = fois(moins(x, e["x"]), 1 / e["rx"])
+                dz = fois(moins(z, e["z"]), 1 / e["rz"])
+                carre = fois(dx, dx)
+                rayon = calcul(arbre, "SQRT", plus(carre, fois(dz, dz)))
+                dedans = fois(passage(rayon, 1.14, 1.04), calcul(arbre, "LESS_THAN", y, e["avant"]))
+                # La paupière du haut descend, celle du bas monte un peu ; leur bord est courbe.
+                haut = plus(moins(1.15, fois(f, 1.55)), fois(carre, 0.3))
+                bas = plus(moins(fois(f, 0.75), 1.15), fois(carre, 0.3))
+                ecart = moins(dz, haut)
+                ferme = calcul(arbre, "MAXIMUM", passage(ecart, -0.05, 0.05), passage(moins(dz, bas), 0.05, -0.05))
+                actif = passage(f, 0.02, 0.2)
+                teindre(fois(fois(dedans, ferme), actif), tuple(c * 0.92 for c in peau))
+                cil = fois(passage(calcul(arbre, "ABSOLUTE", ecart), 0.2, 0.08), passage(calcul(arbre, "ABSOLUTE", dx), 1.05, 0.85))
+                teindre(fois(fois(dedans, cil), actif), tuple(c * 0.25 for c in peau))
+
+            e = v.get("bouche")
+            if e:
+                o_, large = reglage("ouverture"), reglage("largeur")
+                actif = fois(passage(o_, 0.02, 0.15), calcul(arbre, "LESS_THAN", y, e["avant"]))
+                dx = calcul(arbre, "DIVIDE", moins(x, e["x"]), fois(large, e["rx"]))
+                # La lèvre du haut reste à peu près en place : c'est la mâchoire qui descend.
+                demi = fois(plus(0.25, fois(o_, 0.75)), e["rz"])
+                dz = calcul(arbre, "DIVIDE", moins(z, moins(plus(e["z"], e["rz"] * 0.3), fois(demi, 0.6))), demi)
+                rayon = calcul(arbre, "SQRT", plus(fois(dx, dx), fois(dz, dz)))
+                teindre(fois(passage(rayon, 1.4, 1.15), actif), tuple(c * 0.45 for c in peau))
+                teindre(fois(passage(rayon, 1.1, 0.95), actif), lineaire("#3b1014")[:3])
+                langue = calcul(arbre, "SQRT", plus(fois(dx, dx), calcul(arbre, "POWER", plus(dz, 0.95), 2.0)))
+                teindre(fois(fois(passage(langue, 0.85, 0.65), passage(rayon, 1.0, 0.85)), actif), lineaire("#c2545a")[:3])
+            arbre.links.new(couleur, entree)
+    for nom, prises in courbes.items():
+        for prise in prises:
+            for i, valeur in enumerate(v[nom]):
+                prise.default_value = valeur
+                prise.keyframe_insert("default_value", frame=i + 1)
+
+
 def animer_squelette(scene, gestes):
     """Une clé par image et par os. Les angles suivent les axes du modèle au repos ; un os ancré garde sa place."""
     squelette = next((o for o in scene.objects if o.type == "ARMATURE"), None)
@@ -416,6 +533,56 @@ def animer_squelette(scene, gestes):
             objet.keyframe_insert("rotation_quaternion", frame=i + 1)
             objet.keyframe_insert("location", frame=i + 1)
 
+    # Déplacement et orientation du personnage entier : les ancres, filles du squelette, suivent.
+    if gestes.get("avance") or gestes.get("cap"):
+        squelette.rotation_mode = "XYZ"
+        squelette.rotation_euler = (0, 0, math.radians(gestes.get("cap", 0)))
+        tourne = squelette.rotation_euler.to_matrix()
+        origine = squelette.location.copy()
+        for i, (x, y) in enumerate(gestes.get("avance") or [(0, 0)] * len(gestes["poses"])):
+            squelette.location = origine + tourne @ Vector((x, y, 0))
+            squelette.keyframe_insert("location", frame=i + 1)
+    if cibles:
+        return poser_les_pieds(scene, squelette, cibles, repos, gestes)
+
+
+def poser_les_pieds(scene, squelette, cibles, repos, gestes):
+    """Une jambe trop courte pour sa cible laisserait le pied glisser : le bassin descend alors juste assez.
+    Puis mesure le glissement réel des pieds en appui, dans l'unité du modèle."""
+    os_ = squelette.pose.bones
+    maillages = [m for o in scene.objects for m in o.modifiers if m.type == "ARMATURE"]
+    for m in maillages:
+        m.show_viewport = False  # seuls les os comptent ici : la peau ralentirait chaque image
+    bassin = next(b for b in os_ if b.parent is None)
+    vers_bassin = repos[bassin.name][0].inverted()
+    jambes = [(nom, cible) for nom, cible in cibles.items() if nom.startswith("pied")]
+    n = len(gestes["poses"])
+    for i in range(n):
+        scene.frame_set(i + 1)
+        baisse = 0.0
+        for nom, cible in jambes:
+            haut, bas = os_[nom].parent.parent, os_[nom].parent
+            longueur = (haut.bone.length + bas.bone.length) * 0.999
+            ecart = haut.head - cible.location
+            plat = math.hypot(ecart.x, ecart.y)
+            if ecart.length > longueur and plat < longueur and ecart.z > 0:
+                baisse = max(baisse, ecart.z - math.sqrt(longueur ** 2 - plat ** 2))
+        if baisse:
+            bassin.location = bassin.location + vers_bassin @ Vector((0, 0, -baisse))
+            bassin.keyframe_insert("location", frame=i + 1)
+    pire, depart = 0.0, {}
+    for i in range(n):
+        scene.frame_set(i + 1)
+        appuis = gestes["appuis"][i]
+        depart = {k: v for k, v in depart.items() if k in appuis}
+        for nom in appuis:
+            place = squelette.matrix_basis @ os_[nom].head
+            pire = max(pire, (place - depart.setdefault(nom, place.copy())).length)
+    for m in maillages:
+        m.show_viewport = True
+    scene.frame_set(1)
+    return {"glissement": round(pire, 4), "parcours": round(math.hypot(*gestes["avance"][-1]), 3) if gestes.get("avance") else 0}
+
 
 def points_animes(scene, objets, images):
     """Points du sujet à une douzaine d'instants : le cadrage contient tous les gestes."""
@@ -446,8 +613,12 @@ def main():
     camera_imposee = False
     if d.get("glb"):
         importer_glb(d["glb"])
+        if d.get("visage"):
+            animer_visage(scene, d["visage"])
         if d.get("gestes"):
-            animer_squelette(scene, d["gestes"])
+            pieds = animer_squelette(scene, d["gestes"])
+            if pieds:
+                print("rude-pieds:" + json.dumps(pieds), flush=True)
     elif d.get("texte"):
         creer_texte(scene, d["texte"], a, d["polices"], aspect)
     else:
@@ -480,6 +651,10 @@ def main():
     centre = (bas + haut) / 2
     if d.get("gestes"):
         points = points_animes(scene, sujet, images)
+        if d["gestes"].get("avance") or d["gestes"].get("cap"):
+            # Le cadre se centre sur le chemin parcouru, pas sur la place de départ.
+            b, h = bornes(points)
+            centre = (b + h) / 2
     flotte = d["mouvement"] == "flottement" and not camera_imposee
     # Le sujet ne touche pas le sol quand il flotte ; un texte non plus.
     niveau_sol = bas.z - (0.3 if flotte else 0.12 if d.get("texte") else 0.0)

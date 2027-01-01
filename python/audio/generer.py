@@ -3,7 +3,8 @@
 Entrée : une demande JSON sur stdin. Sortie : un JSON sur la sortie standard ; tout le reste va sur stderr.
 Un refus attendu rend {"erreur": …, "aide": …} ; une panne fait sortir avec un code non nul.
 
-  voix     {sortie, texte, voix, langue, style?, reference?, graine, modele, modeleCalage} -> {duree, frequence, mots}
+  voix     {langue, modeleCalage, morceaux: [{texte, paires, voix, modele, reference?, style?, graine, sortie}]}
+           -> {frequence, morceaux: [{mots}]} : un WAV par morceau, la coupe et l'assemblage sont dans src/generation/
            (reference : {audio, texte}, extrait d'un locuteur natif et ce qu'il y dit ; `modele` est alors un Qwen3-TTS Base)
   calage   {audio, texte, langue, modeleCalage}                                -> {duree, mots}
   musique  {sortie, prompt (en anglais), duree, graine, modele}                -> {duree, frequence, crete}
@@ -29,9 +30,6 @@ LANGUES = {
     "es": "spanish", "ja": "japanese", "ko": "korean", "ru": "russian", "zh": "chinese",
 }
 MARGE_S = 0.05  # silence gardé au début et à la fin
-PAUSE_PHRASE_S = 0.35
-PAUSE_PARAGRAPHE_S = 0.6
-MORCEAU_MAX = 280  # caractères par appel au modèle de voix
 CALAGE_MAX_S = 300.0
 CRETE = 0.89  # -1 dBFS
 
@@ -60,43 +58,6 @@ def ecrire_wav(chemin, audio, frequence):
 
 
 # ---------------------------------------------------------------- texte
-
-def couper_long(phrase):
-    """Une phrase trop longue se coupe aux virgules, sinon entre deux mots."""
-    if len(phrase) <= MORCEAU_MAX:
-        return [phrase]
-    milieu = len(phrase) // 2
-    for motif in (r"[;:—–]\s", r",\s", r"\s"):
-        coupes = [m.end() for m in re.finditer(motif, phrase) if 40 < m.end() < len(phrase) - 40]
-        if coupes:
-            i = min(coupes, key=lambda c: abs(c - milieu))
-            return couper_long(phrase[:i].strip()) + couper_long(phrase[i:].strip())
-    return [phrase]
-
-
-def decouper(texte):
-    """Rend des couples (morceau, pause qui le suit). Les phrases courtes voisines restent ensemble."""
-    morceaux = []
-    for paragraphe in re.split(r"\n\s*\n|\n", texte):
-        paragraphe = paragraphe.strip()
-        if not paragraphe:
-            continue
-        phrases = [p for p in re.split(r"(?<=[.!?…])[ \t]+|(?<=[.!?…][»\"”)])[ \t]+", paragraphe) if p.strip()]
-        courant = ""
-        groupes = []
-        for phrase in (m for p in phrases for m in couper_long(p.strip())):
-            if courant and len(courant) + len(phrase) + 1 > MORCEAU_MAX:
-                groupes.append(courant)
-                courant = phrase
-            else:
-                courant = f"{courant} {phrase}".strip()
-        if courant:
-            groupes.append(courant)
-        morceaux += [(g, PAUSE_PHRASE_S) for g in groupes]
-        if morceaux:
-            morceaux[-1] = (morceaux[-1][0], PAUSE_PARAGRAPHE_S)
-    return morceaux
-
 
 def mots_du_texte(texte):
     """Mots tels qu'écrits. Une ponctuation isolée (« ! », « : », « % ») reste avec son mot."""
@@ -153,55 +114,58 @@ def rogner(audio, frequence):
 
 
 def synthetiser(demande):
-    """Un tableau audio par morceau de texte."""
+    """Écrit un WAV par morceau. Les morceaux arrivent découpés ; un modèle à la fois en mémoire."""
     import mlx.core as mx
     import numpy as np
     from mlx_audio.tts.utils import load_model
 
     mx.set_cache_limit(int(0.5e9))  # sinon le cache MLX garde plusieurs Go après chaque décodage
-    modele = load_model(demande["modele"])
-    reference = demande.get("reference")
-    if reference:
-        # Voix française native : le modèle Base reprend le timbre et l'accent d'un enregistrement de corpus.
-        from mlx_audio.utils import load_audio
-
-        timbre = {"ref_audio": load_audio(reference["audio"], sample_rate=modele.sample_rate),
-                  "ref_text": reference["texte"]}
-    else:
-        voix = demande["voix"]
-        connues = [v.lower() for v in modele.get_supported_speakers()]
-        if voix.lower() not in connues:
-            raise Refus(f"Voix inconnue : {voix}", f"Voix : {', '.join(connues)}")
-        timbre = {"voice": voix, "instruct": demande.get("style") or None}
     langue = LANGUES[demande["langue"]]
-    graine = int(demande["graine"])
-    frequence = modele.sample_rate
-    morceaux = decouper(demande["texte"])
-    sorties = []
-    for i, (texte, pause) in enumerate(morceaux):
-        dire(f"voix {i + 1}/{len(morceaux)}")
-        # Le modèle part parfois en boucle : on borne, et on retente avec une autre graine.
-        plafond = max(200, len(texte) * 3)
-        duree_max = len(texte) * 0.17 + 4.0
-        for essai in range(3):
-            mx.random.seed(graine + i + essai * 1000)
-            resultats = list(modele.generate(
-                text=texte, **timbre,
-                lang_code=langue, max_tokens=plafond, split_pattern="", verbose=False,
-                # Décodage au fil de l'eau : même son, bien moins de mémoire que d'un bloc.
-                stream=True, streaming_interval=2.0,
-            ))
-            if not resultats:
-                continue
-            audio = np.concatenate([np.asarray(r.audio, dtype=np.float32) for r in resultats])
-            audio = rogner(audio, frequence)
-            if 0.2 < len(audio) / frequence <= duree_max:
-                break
-            dire(f"durée anormale ({len(audio) / frequence:.1f} s), nouvel essai")
-        else:
-            raise Refus(f"La voix n'a pas su dire : « {texte[:80]} »", "Reformuler ce passage ou changer de graine.")
-        sorties.append((texte, audio, pause))
-    return sorties, frequence
+    morceaux = demande["morceaux"]
+    frequence, fait = 0, 0
+    for nom in sorted({m["modele"] for m in morceaux}):
+        modele = load_model(nom)
+        frequence = modele.sample_rate
+        for m in (m for m in morceaux if m["modele"] == nom):
+            fait += 1
+            dire(f"voix {fait}/{len(morceaux)}")
+            reference = m.get("reference")
+            if reference:
+                # Voix française native : le modèle Base reprend le timbre et l'accent d'un enregistrement de corpus.
+                from mlx_audio.utils import load_audio
+
+                timbre = {"ref_audio": load_audio(reference["audio"], sample_rate=frequence), "ref_text": reference["texte"]}
+            else:
+                voix = m["voix"]
+                connues = [v.lower() for v in modele.get_supported_speakers()]
+                if voix.lower() not in connues:
+                    raise Refus(f"Voix inconnue : {voix}", f"Voix : {', '.join(connues)}")
+                timbre = {"voice": voix, "instruct": m.get("style") or None}
+            texte = m["texte"]
+            # Le modèle part parfois en boucle : on borne, et on retente avec une autre graine.
+            plafond = max(200, len(texte) * 3)
+            duree_max = len(texte) * 0.17 + 4.0
+            for essai in range(3):
+                mx.random.seed(int(m["graine"]) + essai * 1000)
+                resultats = list(modele.generate(
+                    text=texte, **timbre,
+                    lang_code=langue, max_tokens=plafond, split_pattern="", verbose=False,
+                    # Décodage au fil de l'eau : même son, bien moins de mémoire que d'un bloc.
+                    stream=True, streaming_interval=2.0,
+                ))
+                if not resultats:
+                    continue
+                audio = np.concatenate([np.asarray(r.audio, dtype=np.float32) for r in resultats])
+                audio = rogner(audio, frequence)
+                if 0.2 < len(audio) / frequence <= duree_max:
+                    break
+                dire(f"durée anormale ({len(audio) / frequence:.1f} s), nouvel essai")
+            else:
+                raise Refus(f"La voix n'a pas su dire : « {texte[:80]} »", "Reformuler ce passage ou changer de graine.")
+            ecrire_wav(m["sortie"], audio * min(1.0, 0.99 / max(float(np.abs(audio).max()), 1e-6)), frequence)
+        del modele
+        liberer()
+    return frequence
 
 
 # ---------------------------------------------------------------- calage
@@ -212,14 +176,15 @@ def charger_calage(nom):
     return load_model(nom)
 
 
-def caler(modele, audio, texte, duree):
-    """audio : chemin ou tableau à 16 kHz. Les mots rendus sont ceux du texte d'origine."""
-    mots = mots_du_texte(texte)
+def caler(modele, audio, texte, duree, paires=None):
+    """audio : chemin ou tableau à 16 kHz. Les mots rendus sont ceux du texte d'origine.
+    paires : [affiché, dit] quand ce qui est prononcé n'est pas ce qui s'écrit."""
+    mots = [a for a, _ in paires] if paires else mots_du_texte(texte)
     if not mots:
         return []
     proc = modele.aligner_processor
     # Un mot d'origine peut donner plusieurs unités d'alignement (idéogrammes) ou un texte nettoyé.
-    unites = [proc.tokenize_space_lang(m) for m in mots]
+    unites = [proc.tokenize_space_lang(d) for d in ([d for _, d in paires] if paires else mots)]
     plat = " ".join(u for us in unites for u in us)
     elements = list(modele.generate(audio=audio, text=plat, language="english"))
     if len(elements) != sum(len(us) for us in unites):
@@ -242,36 +207,17 @@ def vers_16k(audio, frequence):
 
 
 def tache_voix(demande):
-    import numpy as np
+    import soundfile as sf
 
     if demande["langue"] not in LANGUES:
         raise Refus(f"Langue non prise en charge par la voix : {demande['langue']}", f"Langues : {', '.join(LANGUES)}")
-    if not mots_du_texte(demande["texte"]):
-        raise Refus("Texte vide : rien à dire")
-    morceaux, frequence = synthetiser(demande)
-    liberer()  # le modèle de voix sort de la mémoire avant le calage
-
-    bouts, places, instant = [], [], 0.0
-    for i, (texte, audio, pause) in enumerate(morceaux):
-        places.append((texte, audio, instant))
-        bouts.append(audio)
-        instant += len(audio) / frequence
-        if i + 1 < len(morceaux):
-            silence = np.zeros(int(max(0.0, pause - 2 * MARGE_S) * frequence), dtype=np.float32)
-            bouts.append(silence)
-            instant += len(silence) / frequence
-    total = np.concatenate(bouts)
-    total *= CRETE * 0.8 / max(float(np.abs(total).max()), 1e-6)  # même crête d'une voix à l'autre
-    duree = len(total) / frequence
-
+    frequence = synthetiser(demande)  # le modèle de voix sort de la mémoire avant le calage
     calage = charger_calage(demande["modeleCalage"])
-    mots = []
-    for texte, audio, decalage in places:
-        duree_bout = len(audio) / frequence
-        for m in caler(calage, vers_16k(audio, frequence), texte, duree_bout):
-            mots.append({"texte": m["texte"], "debut": m["debut"] + decalage, "fin": m["fin"] + decalage})
-    ecrire_wav(demande["sortie"], total, frequence)
-    return {"duree": round(duree, 3), "frequence": frequence, "mots": ordonner(mots, duree)}
+    rendus = []
+    for m in demande["morceaux"]:
+        audio, f = sf.read(m["sortie"], dtype="float32")
+        rendus.append({"mots": caler(calage, vers_16k(audio, f), m["texte"], len(audio) / f, m["paires"])})
+    return {"frequence": frequence, "morceaux": rendus}
 
 
 def tache_calage(demande):

@@ -58,7 +58,7 @@ export function ecransDe(sousTitres: SousTitres, parEcran: number, equilibre = f
       const signe = mot.texte.trim();
       if (dernier && /^[,.?!:;»…]+$/.test(signe)) {
         const joint = /^[,.…]/.test(signe) ? '' : '\u00a0';
-        groupe[groupe.length - 1] = { texte: `${dernier.texte}${joint}${signe}`, debut: dernier.debut, fin: mot.fin };
+        groupe[groupe.length - 1] = { ...dernier, texte: `${dernier.texte}${joint}${signe}`, debut: dernier.debut, fin: mot.fin };
         continue;
       }
       if (dernier) {
@@ -192,7 +192,8 @@ export function creerSousTitres(sousTitres: SousTitres, choix: StyleSousTitres, 
 
   const ecrans = ecransDe(sousTitres, modele === 'mot' ? 1 : parLigne * (regle.lignes ?? 1), equilibre).flatMap(borne);
   const accents = accentues(ecrans, choix.accents?.mots ?? []);
-  const accentDe = (m: Mot) => (accents.has(m) ? choix.accents!.couleur : undefined);
+  // Dialogue : chacun sa couleur, les mots accentués gardant la leur.
+  const accentDe = (m: Mot) => (accents.has(m) ? choix.accents!.couleur : choix.locuteurs?.[m.locuteur ?? '']);
 
   let courant: ReturnType<typeof composer> | null = null;
 

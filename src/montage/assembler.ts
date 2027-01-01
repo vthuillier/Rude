@@ -11,7 +11,7 @@ import { ausculter } from './importer.ts';
 const ZOOM = 1.12;
 const micro = (t: number) => Math.round(t * 1e6) / 1e6;
 
-export interface OptionsAssemblage { plan: string; debut?: number; zooms?: boolean; suivreVisage?: boolean; /** « fondu:0.2 » : fondu enchaîné entre les plans. */ transitions?: string; remplacer?: boolean }
+export interface OptionsAssemblage { plan: string; debut?: number; zooms?: boolean; suivreVisage?: boolean; /** « fondu:0.2 » : fondu enchaîné entre les plans. */ transitions?: string; remplacer?: boolean; /** Autre version du rush du plan (nettoyé…) : même fiche d’origine, même durée. */ source?: string }
 
 type CadreVisage = (v: Analyse['visages'], o: { depart: number; duree: number; source: { largeur: number; hauteur: number }; cadre: { largeur: number; hauteur: number }; zoom?: number }) => CleCadre[];
 
@@ -32,11 +32,17 @@ function dureeFondu(transitions: string | undefined): number {
   return d;
 }
 
-export async function assembler(nom: string, { plan, debut, zooms, suivreVisage, transitions, remplacer }: OptionsAssemblage) {
+export async function assembler(nom: string, { plan, debut, zooms, suivreVisage, transitions, remplacer, source }: OptionsAssemblage) {
   const fondu = dureeFondu(transitions);
   const lu = lirePlan(nom, plan);
-  const media = ouvrirMedia(nom, lu.source);
+  const prevu = ouvrirMedia(nom, lu.source);
+  const media = source === undefined ? prevu : ouvrirMedia(nom, source);
   const sonde = await ausculter(media.chemin);
+  if (media.chemin !== prevu.chemin) {
+    if (media.racine !== prevu.racine) throw new ErreurRude(`${source} ne vient pas du même rush que ${lu.source} : les temps du plan n’y voudraient rien dire`, `rude analyser puis derusher sur ${source}`);
+    const duree = (await ausculter(prevu.chemin)).duree;
+    if (Math.abs(duree - sonde.duree) > 0.1) throw new ErreurRude(`${source} dure ${sonde.duree.toFixed(2)} s, ${lu.source} ${duree.toFixed(2)} s : les temps du plan ne tombent plus juste`, `rude analyser puis derusher sur ${source}`);
+  }
   const gardes = lu.passages.filter((p) => p.garder);
   if (!gardes.length) throw new ErreurRude('Aucun passage à garder dans ce plan');
   const faux = gardes.find((p) => !(p.debut >= 0 && p.fin > p.debut && p.debut < sonde.duree));
@@ -52,6 +58,7 @@ export async function assembler(nom: string, { plan, debut, zooms, suivreVisage,
     if (u && a >= u.a && a <= u.b + 1) u.b = Math.max(u.b, b);
     else plans.push({ a, b });
   }
+  if (!plans.length) throw new ErreurRude('Tout ce que garde ce plan est plus court qu’une image : rien à poser', 'Élargissez les passages (debut, fin) dans montages/…');
 
   const avertissements = gardes.flatMap((p) => (media.fiche?.mots ?? []).flatMap((m) =>
     [p.debut, p.fin].some((t) => t > m.debut + 0.04 && t < m.fin - 0.04) ? [`la borne du passage ${p.debut} → ${p.fin} tombe dans le mot « ${m.texte} » (${m.debut} → ${m.fin})`] : []));
@@ -75,6 +82,9 @@ export async function assembler(nom: string, { plan, debut, zooms, suivreVisage,
   const depuis = debut
     ?? (remplacer && anciens.length ? Math.min(...anciens.map((x) => x.debut))
       : Math.max(0, ...[...projet.calques, ...projet.sons].filter((x) => x.id.startsWith('mt_')).map((x) => x.debut + (x.duree ?? 0))));
+  // Ancienne fin du montage remplacé : ce qui commençait après se décale d'autant.
+  const suivants = remplacer && debut === undefined && anciens.length ? [...projet.calques, ...projet.sons].filter((x) => !duMedia(x)) : [];
+  const ancienneFin = Math.max(...anciens.map((x) => x.debut + (x.duree ?? 0)));
   if (remplacer) {
     projet.calques = projet.calques.filter((c) => !duMedia(c));
     projet.sons = projet.sons.filter((s) => !duMedia(s));
@@ -115,6 +125,10 @@ export async function assembler(nom: string, { plan, debut, zooms, suivreVisage,
     else if (zooms && zoom > 1) calque.cadre = [{ t: 0, zoom, x: 0.5, y: 0.45 }];
     calques.push(calque);
   });
+  const ecart = image / ips - ancienneFin;
+  const decales = Math.abs(ecart) > 0.5 / ips ? suivants.filter((x) => x.debut >= ancienneFin - 0.5 / ips) : [];
+  for (const x of decales) x.debut = micro(x.debut + ecart);
+  if (decales.length && projet.sousTitres) avertissements.push('la suite a été décalée : refaites rude soustitrer');
   // Les rushes passent au fond : titres et habillages déjà posés restent devant.
   if (position < 0) {
     const dernier = projet.calques.findLastIndex((c) => c.id.startsWith('mt_'));

@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { ErreurRude } from '../noyau/erreurs.ts';
 import { dire } from '../noyau/processus.ts';
 import { cheminMedia, dureeProjet, ecrireFiche, ecrireProjet, lireFiche, lireProjet, nouveauMedia, type Media } from '../noyau/projet.ts';
-import type { Effet, PisteSon } from '../noyau/types.ts';
+import type { Calque, Effet, PisteSon } from '../noyau/types.ts';
 
 const HZ = 48000;
 const TAU = 2 * Math.PI;
@@ -400,6 +400,30 @@ const SONORES: Partial<Record<Effet, string>> = {
   'balayage-droite': 'swoosh-papier', 'balayage-gauche': 'swoosh-papier', 'balayage-haut': 'swoosh-papier', 'balayage-bas': 'swoosh-papier',
   volets: 'swoosh-papier', iris: 'whoosh-grave', glitch: 'glitch',
 };
+/** L'entrée des habillages, dessinée par eux : un genre, ou la raison de se taire. */
+const HABILLAGES: Record<string, { genre: string } | { raison: string }> = {
+  icone: { genre: 'pop' }, nom: { genre: 'whoosh' }, titre: { genre: 'whoosh' }, chapitre: { genre: 'swoosh-papier' },
+  rebours: { genre: 'pop' }, compteur: { genre: 'pop' }, abonnement: { genre: 'pop' }, reseaux: { genre: 'pop' },
+  citation: { genre: 'swoosh-papier' }, fin: { genre: 'whoosh' }, localisation: { genre: 'pop' }, alerte: { genre: 'whoosh' },
+  fleche: { genre: 'swoosh-papier' }, 'avant-apres': { genre: 'whoosh' },
+  progression: { raison: 'barre continue, sans entrée' }, spectre: { raison: 'suit le son, sans entrée' },
+  generique: { raison: 'défilement continu' }, fond: { raison: 'un fond n’a pas d’entrée' }, cinetique: { raison: 'rythmé par la voix' },
+};
+/** Les habillages sont en place en moins d'une demi-seconde : le coup tombe au milieu de cette arrivée. */
+const ARRIVEE = 0.4;
+
+/** Le passage d'un calque animé : son bruit et l'instant du coup, ou pourquoi il reste muet. `null` : rien ne bouge. */
+function passage(c: Calque): { genre: string; milieu: number } | { raison: string } | null {
+  if (c.entree && SONORES[c.entree.effet]) return { genre: SONORES[c.entree.effet]!, milieu: c.debut + c.entree.duree / 2 };
+  if (c.type === 'code' && c.module.startsWith('rude:habillage/')) {
+    const h = HABILLAGES[c.module.slice('rude:habillage/'.length)];
+    if (!h) return { raison: 'habillage sans entrée connue' };
+    if ('raison' in h) return h;
+    return c.parametres?.['depart'] === 'pose' ? { raison: 'déjà en place (depart: pose)' } : { genre: h.genre, milieu: c.debut + ARRIVEE / 2 };
+  }
+  return c.entree ? { raison: `entrée « ${c.entree.effet} » silencieuse` } : null;
+}
+
 /** Sons continus : ils n'ont pas de coup à caler sur un passage. */
 const CONTINUS = ['vinyle', 'vent', 'tic-tac'];
 /** Graines tour à tour : deux passages de suite ne sonnent pas pareil, sans multiplier les fichiers. */
@@ -431,7 +455,7 @@ export function ponctuer(nom: string, { type, gain = -14, remplacer = false }: {
   /** Combien de fois chaque type est déjà posé : la rotation des graines reprend là. */
   const poses = new Map<string, number>();
   for (const { fiche } of fiches) poses.set(String(fiche!.demande.type), (poses.get(String(fiche!.demande.type)) ?? 0) + 1);
-  const passages = projet.calques.filter((c) => c.entree && SONORES[c.entree.effet]).sort((a, b) => a.debut - b.debut);
+  const passages = [...projet.calques].sort((a, b) => a.debut - b.debut).flatMap((c) => { const x = passage(c); return x ? [{ c, x }] : []; });
 
   const sources = new Set<string>();
   /** Le fichier d'une variante, repris d'une fois sur l'autre. */
@@ -444,12 +468,17 @@ export function ponctuer(nom: string, { type, gain = -14, remplacer = false }: {
     return connu ? { source, pic: Number(fiche.demande.pic) } : sfx(nom, { type: genre, graine, fichier: base });
   };
   const ajoutes: { id: string; calque: string; source: string; debut: number; sommet: number }[] = [];
-  const ignores: string[] = [];
-  for (const c of passages) {
-    const milieu = c.debut + c.entree!.duree / 2;
+  const ignores: { calque: string; raison: string }[] = [];
+  for (const { c, x } of passages) {
     const id = `sfx_${c.id}`;
-    if (milieu >= fin || projet.sons.some((s) => s.id === id) || sommets.some((t) => Math.abs(t - milieu) < VOISINS)) { ignores.push(c.id); continue; }
-    const son = fabriquer(type ?? SONORES[c.entree!.effet]!);
+    const raison = 'raison' in x ? x.raison
+      : x.milieu >= fin ? 'entrée après la fin de la vidéo'
+      : projet.sons.some((s) => s.id === id) ? `déjà ponctué (piste ${id})`
+      : sommets.some((t) => Math.abs(t - x.milieu) < VOISINS) ? 'un autre bruit tombe au même moment'
+      : '';
+    if (raison || 'raison' in x) { ignores.push({ calque: c.id, raison }); continue; }
+    const { milieu } = x;
+    const son = fabriquer(type ?? x.genre);
     sources.add(son.source);
     // Un passage au tout début : on entre dans le son plutôt que de le retarder.
     const debut = milieu - son.pic;
@@ -458,6 +487,6 @@ export function ponctuer(nom: string, { type, gain = -14, remplacer = false }: {
     ajoutes.push({ id, calque: c.id, source: son.source, debut: ms(Math.max(0, debut)), sommet: ms(milieu) });
   }
   if (ajoutes.length || retires) ecrireProjet(projet);
-  if (!passages.length) dire('aucune entrée animée dans les calques (un fondu ou un flou reste silencieux)');
+  if (!passages.some(({ x }) => 'genre' in x)) dire('aucune entrée animée dans les calques (un fondu ou un flou reste silencieux)');
   return { ajoutes, ignores, ...(retires ? { retires } : {}), sources: [...sources] };
 }

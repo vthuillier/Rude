@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "nom": "cinetique",
+  "titre": "Texte cinétique : les mots deviennent l'image",
+  "langue": "fr",
+  "format": { "largeur": 1080, "hauteur": 1920, "ips": 30 },
+  "calques": [
+    { "id": "texte", "type": "code", "module": "rude:habillage/cinetique", "debut": 0, "duree": 12, "parametres": { "style": "bloc", "texte": "Une idée. Trois secondes pour accrocher ! Chaque mot compte, surtout les gros. Alors, on monte ?", "accents": ["mot"] } }
+  ],
+  "sons": []
+}

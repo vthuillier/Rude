@@ -35,7 +35,7 @@ export function decouper(mots: Mot[]): Segment[] {
   let groupe: Mot[] = [];
   for (const mot of mots) {
     const avant = groupe.at(-1);
-    if (avant && (FIN_DE_PHRASE.test(avant.texte) || mot.debut - avant.fin > SILENCE)) { groupes.push(groupe); groupe = []; }
+    if (avant && (FIN_DE_PHRASE.test(avant.texte) || mot.debut - avant.fin > SILENCE || mot.locuteur !== avant.locuteur)) { groupes.push(groupe); groupe = []; }
     groupe.push(mot);
   }
   if (groupe.length) groupes.push(groupe);
@@ -50,7 +50,7 @@ export function ranger(segments: Segment[]): Segment[] {
   return tries.map((s, i) => {
     const limite = Math.max(tries[i + 1]?.debut ?? Infinity, s.debut + 0.05);
     const borner = (t: number) => ms(Math.min(t, limite));
-    return { texte: s.texte, debut: ms(s.debut), fin: borner(s.fin), mots: s.mots.map((m) => ({ texte: m.texte, debut: borner(m.debut), fin: borner(m.fin) })) };
+    return { texte: s.texte, debut: ms(s.debut), fin: borner(s.fin), mots: s.mots.map((m) => ({ ...m, debut: borner(m.debut), fin: borner(m.fin) })) };
   });
 }
 

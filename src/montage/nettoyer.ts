@@ -1,11 +1,11 @@
 // Voix nettoyée : débruitage par modèle (repli sur ffmpeg), puis coupe-bas, égalisation, compression, sibilantes.
 // La durée ne change pas d'un échantillon ; pour une vidéo, l'image est recopiée sans réencodage.
-import { rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DOSSIER_HF, RACINE } from '../noyau/config.ts';
 import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import { dire, ffmpeg, lancer } from '../noyau/processus.ts';
-import { ecrireFiche, nouveauMedia, type Media } from '../noyau/projet.ts';
+import { dossierDe, ecrireFiche, nouveauMedia, type Media } from '../noyau/projet.ts';
 import { avecVerrou } from '../noyau/verrou.ts';
 import { avecDossier, HZ, ms, nomSimple, ouvrirMedia, Wav } from './commun.ts';
 import { ausculter } from './importer.ts';
@@ -46,7 +46,18 @@ async function volume(fichier: string): Promise<number | null> {
   return Number.isFinite(v) && v > -69 ? v : null;
 }
 
-export async function nettoyerSon(nom: string, { source, force = 'leger', fichier, modele = 'mossformer2' }: { source: string; force?: Force; fichier?: string; modele?: Debruiteur }): Promise<Media & { modele: Debruiteur }> {
+/** Les plans de coupe faits sur l'original restent valables : dit comment les poser sur la version nettoyée. */
+function conseilPlans(nom: string, original: string, neuf: string): { conseil?: string } {
+  const dossier = join(dossierDe(nom), 'montages');
+  const plans = (existsSync(dossier) ? readdirSync(dossier) : []).filter((f) => {
+    if (!f.endsWith('.json')) return false;
+    try { return (JSON.parse(readFileSync(join(dossier, f), 'utf8')) as { source?: string }).source === original; } catch { return false; }
+  });
+  const plan = plans.length ? `montages/${plans.sort().at(-1)}` : 'montages/<plan>.json';
+  return { conseil: `Les plans de coupe faits sur ${original} valent pour ce média : rude assembler ${nom} --plan ${plan} --source ${neuf}` };
+}
+
+export async function nettoyerSon(nom: string, { source, force = 'leger', fichier, modele = 'mossformer2' }: { source: string; force?: Force; fichier?: string; modele?: Debruiteur }): Promise<Media & { modele: Debruiteur; conseil?: string }> {
   if (!(force in RESTE)) throw new ErreurRude(`Force inconnue : ${force}`, 'leger ou fort');
   const media = ouvrirMedia(nom, source);
   const sonde = await ausculter(media.chemin);
@@ -94,6 +105,6 @@ export async function nettoyerSon(nom: string, { source, force = 'leger', fichie
       fichier: relatif, outil: 'nettoyer', cree: new Date().toISOString(), duree, ...taille,
       demande: { source: media.relatif, force, modele: utilise, genre: video ? 'video' : 'son', racine: media.racine },
     });
-    return { source: relatif, chemin, duree, ...taille, modele: utilise };
+    return { source: relatif, chemin, duree, ...taille, modele: utilise, ...conseilPlans(nom, media.relatif, relatif) };
   });
 }

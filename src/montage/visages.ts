@@ -13,7 +13,12 @@ interface Mesure { t: number; visages: Boite[] }
 const CADENCE = 5;
 const rond = (v: number) => Math.round(v * 1e4) / 1e4;
 
-/** Relie les détections d'une mesure à l'autre et garde la personne la plus présente. */
+/** Durée minimale, en secondes, d'un cadrage à deux ou seul : en dessous, on ne change pas. */
+const TENUE = 2;
+/** Part de la largeur que deux visages peuvent occuper : le reste absorbe la zone morte de la caméra. */
+const PLACE = 0.88;
+
+/** Relie les détections d'une mesure à l'autre et garde la personne la plus présente, avec la seconde s'il y en a une. */
 export function visagePrincipal(mesures: Mesure[]): Analyse['visages'] {
   const pistes: { points: (Boite & { t: number })[]; poids: number; aire: number }[] = [];
   for (const { t, visages } of mesures) {
@@ -40,17 +45,29 @@ export function visagePrincipal(mesures: Mesure[]): Analyse['visages'] {
     }
   }
   pistes.sort((a, b) => b.poids - a.poids);
-  const chef = pistes[0];
-  if (!chef) return [];
   // La même personne, sortie puis revenue : d'autres pistes de taille voisine, à d'autres moments.
-  const garde = new Map(chef.points.map((p) => [p.t, p]));
-  for (const p of pistes.slice(1)) {
-    if (p.aire > chef.aire * 0.4 && p.points.length >= 3 && p.points.every((q) => !garde.has(q.t))) {
-      for (const q of p.points) garde.set(q.t, q);
+  const rassembler = () => {
+    const chef = pistes.shift();
+    if (!chef) return new Map<number, Boite & { t: number }>();
+    const garde = new Map(chef.points.map((p) => [p.t, p]));
+    for (const p of [...pistes]) {
+      if (p.aire > chef.aire * 0.4 && p.points.length >= 3 && p.points.every((q) => !garde.has(q.t))) {
+        for (const q of p.points) garde.set(q.t, q);
+        pistes.splice(pistes.indexOf(p), 1);
+      }
     }
-  }
-  return [...garde.values()].sort((a, b) => a.t - b.t)
-    .map(({ t, x, y, largeur, hauteur }) => ({ t: rond(t), x: rond(x), y: rond(y), largeur: rond(largeur), hauteur: rond(hauteur) }));
+    return garde;
+  };
+  const aire = pistes[0]?.aire ?? 0;
+  const premier = rassembler();
+  // Un passant lointain ou aperçu moins d'une seconde n'est pas un second interlocuteur.
+  const second = rassembler();
+  const autre = second.size >= CADENCE && [...second.values()].some((v) => v.largeur * v.hauteur > aire * 0.35) ? second : new Map();
+  const boite = ({ x, y, largeur, hauteur }: Omit<Visage, 't'>) => ({ x: rond(x), y: rond(y), largeur: rond(largeur), hauteur: rond(hauteur) });
+  return [...premier.values()].sort((a, b) => a.t - b.t).map((v) => {
+    const a = autre.get(v.t);
+    return { t: rond(v.t), ...boite(v), ...(a ? { autre: boite(a) } : {}) };
+  });
 }
 
 /** Visage principal d'une vidéo ou d'une image, environ 5 mesures par seconde, temps de la source. */
@@ -93,6 +110,48 @@ function adoucir(v: number[]): number[] {
   const poids = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => [k, Math.exp(-(k * k) / (2 * 1.6 * 1.6))] as const);
   const total = poids.reduce((s, [, p]) => s + p, 0);
   return v.map((_, i) => poids.reduce((s, [k, p]) => s + p * v[borner(i + k, 0, v.length - 1)]!, 0) / total);
+}
+
+interface Paire { x: number; largeur: number; haut: number; regard: number }
+
+/**
+ * À chaque instant : faut-il cadrer les deux visages (`poids` de 0, le principal seul, à 1) et où sont-ils.
+ * Un état dure au moins TENUE, et le passage de l'un à l'autre prend une seconde : jamais de va-et-vient.
+ */
+function aDeux(tries: Analyse['visages'], instants: number[], base: { l: number; h: number }): { poids: number; paire?: Paire }[] {
+  const doubles = tries.filter((v) => v.autre);
+  if (!doubles.length) return instants.map(() => ({ poids: 0 }));
+  let derniere: Paire | undefined, j = 0;
+  const lues = instants.map((t) => {
+    while (j < doubles.length - 1 && Math.abs(doubles[j + 1]!.t - t) <= Math.abs(doubles[j]!.t - t)) j++;
+    const v = doubles[j]!, a = v.autre!;
+    // Une mesure manquée ne compte pas ; au-delà, c’est la tenue minimale qui lisse.
+    if (Math.abs(v.t - t) > 0.3) return { tient: false, paire: derniere };
+    const gauche = Math.min(v.x - 0.6 * v.largeur, a.x - 0.6 * a.largeur), droite = Math.max(v.x + 0.6 * v.largeur, a.x + 0.6 * a.largeur);
+    const haut = Math.min(v.y - 0.85 * v.hauteur, a.y - 0.85 * a.hauteur), bas = Math.max(v.y + 0.5 * v.hauteur, a.y + 0.5 * a.hauteur);
+    const tient = droite - gauche <= PLACE * base.l && bas - haut <= 0.95 * base.h;
+    // Trop écartés : on garde la dernière position commune, le temps de revenir au principal.
+    if (tient) derniere = { x: (gauche + droite) / 2, largeur: droite - gauche, haut, regard: (v.y - 0.1 * v.hauteur + a.y - 0.1 * a.hauteur) / 2 };
+    return { tient, paire: derniere };
+  });
+  const etats = lues.map((v) => v.tient);
+  // Les états trop brefs sont absorbés, le plus court d'abord.
+  for (;;) {
+    const suites: { a: number; n: number }[] = [];
+    etats.forEach((e, i) => (i && e === etats[i - 1] ? suites.at(-1)!.n++ : suites.push({ a: i, n: 1 })));
+    const courte = suites.filter((s) => s.n < TENUE * CADENCE).sort((a, b) => a.n - b.n)[0];
+    if (!courte || suites.length === 1) break;
+    etats.fill(!etats[courte.a], courte.a, courte.a + courte.n);
+  }
+  // Une paire jamais vue ensemble dans le cadre ne se cadre pas ; vue plus tard, on l'attend là.
+  const premiere = lues.find((v) => v.paire)?.paire;
+  const poids = etats.map((e) => (e && premiere ? 1 : 0));
+  return lues.map((v, i) => {
+    let s = 0;
+    for (let k = -2; k <= 2; k++) s += poids[borner(i + k, 0, poids.length - 1)]!;
+    const paire = v.paire ?? premiere;
+    return { poids: s / 5, ...(paire ? { paire } : {}) };
+  });
 }
 
 const mediane = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1]!;
@@ -157,7 +216,8 @@ export function cadreVisage(
   o: { depart: number; duree: number; source: { largeur: number; hauteur: number }; cadre: { largeur: number; hauteur: number }; zoom?: number },
 ): CleCadre[] {
   const base = fenetreDeBase({ l: o.cadre.largeur, h: o.cadre.hauteur }, o.source);
-  const vus = mesures.filter((v) => v.t >= o.depart - 0.5 && v.t <= o.depart + o.duree + 0.5).sort((a, b) => a.t - b.t);
+  const tries = [...mesures].sort((a, b) => a.t - b.t);
+  const vus = tries.filter((v) => v.t >= o.depart - 0.5 && v.t <= o.depart + o.duree + 0.5);
   if (!vus.length) return [{ t: 0, zoom: Math.max(1, o.zoom ?? 1), x: 0.5, y: 0.5 }];
 
   const taille = mediane(vus.map((v) => v.hauteur));
@@ -170,15 +230,19 @@ export function cadreVisage(
     // Jamais au point qu'un visage déjà grand remplisse l'image.
     zoom = Math.min(voulu, 1.2, (0.4 * base.h) / taille);
   }
-  zoom = Math.max(1, zoom);
-  const l = base.l / zoom, h = base.h / zoom;
-
   // Échantillons réguliers sur la durée du calque, en comblant les mesures manquantes.
   const pas = 1 / CADENCE;
   const n = Math.max(1, Math.round(o.duree / pas)) + 1;
   const temps = Array.from({ length: n }, (_, i) => Math.min(o.duree, i * pas));
+  const paire = aDeux(tries, temps.map((t) => o.depart + t), base);
+  // À deux, on dézoome s'il le faut pour que personne ne touche le bord.
+  const large = Math.max(0, ...paire.flatMap((p) => (p.poids === 1 && p.paire ? [p.paire.largeur] : [])));
+  if (large) zoom = Math.min(zoom, (PLACE * base.l) / large);
+  zoom = Math.max(1, zoom);
+  const l = base.l / zoom, h = base.h / zoom;
+
   let j = 0;
-  const cibles = temps.map((t) => {
+  const cibles = temps.map((t, i) => {
     const s = o.depart + t;
     while (j < vus.length - 2 && vus[j + 1]!.t <= s) j++;
     const a = vus[j]!, b = vus[j + 1] ?? a;
@@ -186,8 +250,13 @@ export function cadreVisage(
     const m = (cle: 'x' | 'y' | 'hauteur') => a[cle] + (b[cle] - a[cle]) * p;
     const v = { t: s, x: m('x'), y: m('y'), largeur: a.largeur, hauteur: m('hauteur') };
     // Regard au tiers, sans jamais couper le haut de la tête (cheveux compris) ni sortir de la source.
-    const cy = Math.min(regard(v) + h / 6, v.y - 0.85 * v.hauteur - 0.04 * h + h / 2);
-    return { x: borner(v.x, l / 2, 1 - l / 2), y: borner(cy, h / 2, 1 - h / 2) };
+    let cx = v.x, cy = Math.min(regard(v) + h / 6, v.y - 0.85 * v.hauteur - 0.04 * h + h / 2);
+    const { poids, paire: deux } = paire[i]!;
+    if (deux) {
+      cx += (deux.x - cx) * poids;
+      cy += (Math.min(deux.regard + h / 6, deux.haut - 0.04 * h + h / 2) - cy) * poids;
+    }
+    return { x: borner(cx, l / 2, 1 - l / 2), y: borner(cy, h / 2, 1 - h / 2) };
   });
   // Une mesure isolée et fausse ne doit pas faire bouger la caméra.
   const filtre = (cle: 'x' | 'y') => cibles.map((c, i) => mediane([cibles[i - 1]?.[cle] ?? c[cle], c[cle], cibles[i + 1]?.[cle] ?? c[cle]]));

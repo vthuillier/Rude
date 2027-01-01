@@ -9,6 +9,7 @@ import { ErreurRude, messageDe } from '../noyau/erreurs.ts';
 import type { Courbe, InfosDessin, Mot } from '../noyau/types.ts';
 import { borner, courber, melanger } from './animation.ts';
 import { BLOCS, dureeAvancement, ecranDe, erreurBloc, facade } from './blocs.ts';
+import { dessinerIcone, iconeDe, STYLES_ICONE } from './icones.ts';
 import { couper, lettresDe } from './texte.ts';
 import { degrade, ecrire, largeurTexte, ligne, partie, plaque, rectangle, THEME, type Theme } from './traces.ts';
 
@@ -37,7 +38,7 @@ const TEXTUELLES = ['taille', 'graisse', 'couleur', 'accent', 'alignement'];
 const TYPES: Record<string, { cles: string[]; etats?: string[] }> = {
   carte: { cles: ['l', 'h', 'style', 'enfants', 'actif'], etats: ['actif'] },
   fenetre: { cles: ['titre', 'l', 'h', 'style', 'enfants', 'actif'], etats: ['actif'] },
-  icone: { cles: ['source', 'taille', 'tuile', 'pixels', 'actif'], etats: ['pixels', 'actif'] },
+  icone: { cles: ['source', 'nom', 'rendu', 'couleur', 'accent', 'trace', 'taille', 'tuile', 'pixels', 'actif'], etats: ['pixels', 'actif', 'trace'] },
   texte: { cles: ['texte', ...TEXTUELLES, 'largeurMax', 'interligne', 'frappe'] },
   compteur: { cles: ['valeur', 'decimales', 'avant', 'apres', ...TEXTUELLES], etats: ['valeur'] },
   jauge: { cles: ['l', 'h', 'valeur', 'verticale', 'couleur'], etats: ['valeur'] },
@@ -138,6 +139,7 @@ interface Noeud {
   phase: number;
   /** Durée du dessin spontané de `avancement`, ou 0. */
   auto: number;
+  seTrace: boolean;
   /** Mise en page d'un bloc composé. */
   calcul?: unknown;
   /** Mise en page du texte, calculée à la première image. */
@@ -156,8 +158,14 @@ function preparer(e: Element, qui: string, parent: Noeud | null, rang: { n: numb
   connaitre(e, [...COMMUNES, ...def.cles], nom);
   const el = e as Record<string, any>;
   nombres(el, NOMBRES, nom);
+  const dec = el['decimales'];
+  if (dec !== undefined && !(Number.isInteger(dec) && dec >= 0 && dec <= 20)) throw erreur(`${nom} : « decimales » : entier de 0 à 20`);
   if (type === 'texte' && typeof el['texte'] !== 'string') throw erreur(`${nom} : « texte » manque`);
-  if (type === 'icone' && typeof el['source'] !== 'string') throw erreur(`${nom} : « source » manque`);
+  if (type === 'icone') {
+    if ((typeof el['nom'] === 'string') === (typeof el['source'] === 'string')) throw erreur(`${nom} : il faut « nom » (icône dessinée, voir rude icones) ou « source » (image), pas les deux`);
+    if (el['nom'] !== undefined) iconeDe(el['nom']);
+    if (el['rendu'] !== undefined && !STYLES_ICONE.includes(el['rendu'])) throw erreur(`${nom} : rendu inconnu « ${el['rendu']} » (${STYLES_ICONE.join(', ')})`);
+  }
   if (type === 'trait' && !(Array.isArray(el['points']) && el['points'].length > 1)) throw erreur(`${nom} : « points » demande au moins deux points [x, y]`);
   if (type === 'dessin' && typeof el['dessiner'] !== 'function') throw erreur(`${nom} : « dessiner » doit être une fonction (ctx, { t, age })`);
   if (Object.hasOwn(BLOCS, type)) BLOCS[type]!.verifier(el, erreurBloc(nom));
@@ -186,6 +194,8 @@ function preparer(e: Element, qui: string, parent: Noeud | null, rang: { n: numb
 
   const style = el['style'] ?? (type === 'fenetre' || type === 'navigateur' ? 'claire' : type === 'carte' || type === 'telephone' ? 'sombre' : undefined);
   const regle = el['avancement'] !== undefined || etats.some((s) => s.avancement !== undefined);
+  // Une icône dessinée se trace toute seule, sauf si son tracé est réglé.
+  const seTrace = type === 'icone' && el['nom'] !== undefined && el['trace'] === undefined && !etats.some((s) => s.trace !== undefined);
   const noeud: Noeud = {
     e: el, type, nom,
     debut: el['debut'] ?? parent?.debut ?? 0,
@@ -200,6 +210,7 @@ function preparer(e: Element, qui: string, parent: Noeud | null, rang: { n: numb
     clair: style ? style === 'claire' : (parent?.clair ?? false),
     phase: rang.n++ * 2.4,
     auto: def.etats?.includes('avancement') && !regle ? dureeAvancement(type, el) : 0,
+    seTrace,
   };
   if (el['enfants'] !== undefined) {
     if (!Array.isArray(el['enfants'])) throw erreur(`${nom} : « enfants » doit être une liste`);
@@ -214,7 +225,9 @@ function poseDe(n: Noeud, t: number): Record<string, number> | null {
   if (t < n.debut || (fin !== undefined && t >= fin)) return null;
   const v = suivre(n.base, n.etats, t);
   const age = t - n.debut;
-  if (n.auto) v['avancement'] = courber('douce', (age - 0.15) / n.auto);
+  // Une course avance à vitesse constante, après que ses barres ont poussé.
+  if (n.auto) v['avancement'] = n.type === 'classement' ? borner((age - 0.7) / n.auto) : courber('douce', (age - 0.15) / n.auto);
+  if (n.seTrace) v['trace'] = borner((age - 0.1) / 1.1);
   const e = n.entree;
   if (e && age < e.duree) {
     // `a` : l'âge ramené à la durée habituelle de cette entrée.
@@ -316,7 +329,7 @@ export function infographie(url: string, options: Options): (ctx: SKRSContext2D,
   async function charger(): Promise<void> {
     const lues = new Map<string, Promise<Vignettes>>();
     const tous = (liste: Noeud[]): Noeud[] => liste.flatMap((n) => [n, ...tous(n.enfants)]);
-    for (const n of tous(racines).filter((n) => n.type === 'icone' || ((n.type === 'telephone' || n.type === 'navigateur') && n.e['source'] !== undefined))) {
+    for (const n of tous(racines).filter((n) => (n.type === 'icone' && n.e['source'] !== undefined) || ((n.type === 'telephone' || n.type === 'navigateur') && n.e['source'] !== undefined))) {
       const chemin = resolve(dossier, n.e['source']);
       if (!existsSync(chemin)) throw erreur(`${n.nom} : image introuvable : ${chemin}`);
       let lue = lues.get(chemin);
@@ -450,6 +463,14 @@ export function infographie(url: string, options: Options): (ctx: SKRSContext2D,
         if (e['tuile']) {
           const c = coteTuile(n);
           plaque(ctx, theme, c, c, c * 0.26, clair ? '#eef0f5' : theme.tuile, clair, pose['actif']!);
+        }
+        if (e['nom'] !== undefined) {
+          dessinerIcone(ctx, e['nom'], {
+            // Dans une tuile de la scène, la figure garde sa marge.
+            style: e['rendu'] ?? 'trait', taille, trace: borner(pose['trace']!), accent: e['rendu'] === 'tuile' ? theme.accent : undefined,
+            couleur: e['rendu'] === 'tuile' ? couleur(e['couleur'], false, '#ffffff') : e['accent'] ? theme.accent[1] : couleur(e['couleur'], clair),
+          });
+          break;
         }
         const m = ctx.getTransform();
         poserImage(ctx, images.get(n)!, taille, Math.hypot(m.a, m.b), pose['pixels']!);
@@ -632,7 +653,7 @@ export function infographie(url: string, options: Options): (ctx: SKRSContext2D,
     const m = ctx.getTransform();
     const densite = Math.hypot(m.a, m.b);
     const sigma = pose['flou']! * densite;
-    const unTrace = n.type === 'texte' || n.type === 'compteur' || (n.type === 'icone' && !n.e['tuile']);
+    const unTrace = n.type === 'texte' || n.type === 'compteur' || (n.type === 'icone' && !n.e['tuile'] && n.e['source'] !== undefined);
     const opacite = pose['opacite']!;
     if (sigma < 0.35 && (opacite > 0.999 || unTrace)) {
       ctx.save();

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, extname, join, relative } from 'node:path';
 import { ErreurRude } from '../noyau/erreurs.ts';
 import { ffmpeg } from '../noyau/processus.ts';
-import { cheminMedia, dossierDe, lireFiche, lireProjet } from '../noyau/projet.ts';
+import { aideMedia, cheminMedia, dossierDe, lireFiche, lireProjet } from '../noyau/projet.ts';
 import type { Fiche } from '../noyau/types.ts';
 
 export const HZ = 48000;
@@ -24,7 +24,7 @@ export interface Importe { chemin: string; relatif: string; fiche: Fiche | null;
 export function ouvrirMedia(nom: string, source: string): Importe {
   lireProjet(nom);
   const chemin = cheminMedia(nom, source);
-  if (!existsSync(chemin)) throw new ErreurRude(`Média introuvable : ${source}`, 'Importez-le d’abord : rude importer <projet> <fichiers…>');
+  if (!existsSync(chemin)) throw new ErreurRude(`Média introuvable : ${source}`, aideMedia(chemin, 'Importez-le d’abord : rude importer <projet> <fichiers…>'));
   const fiche = lireFiche(chemin);
   const racine = typeof fiche?.demande?.racine === 'string' ? fiche.demande.racine : nomSimple(chemin);
   return { chemin, relatif: relative(dossierDe(nom), chemin), fiche, racine };

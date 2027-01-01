@@ -8,6 +8,16 @@ const FIN = /[.!?…]["»”')\]]*$/;
 /** Petits mots qu'on ne répète pas exprès. */
 const PETITS = new Set(['je', 'j', 'le', 'la', 'les', 'de', 'des', 'du', 'et', 'on', 'il', 'elle', 'un', 'une', 'ce', 'que', 'qui', 'à', 'a', 'dans', 'pour', 'donc', 'mais', 'the', 'i', 'and', 'to', 'of', 'we']);
 const REPRISE_ORALE = /^(non|pardon|zut|mince|attends|je recommence|je reprends|on reprend|on recommence|je la refais|sorry|let me)\b/;
+/** Mots de liaison en tête de phrase : « Et la troisième… » reprend bien « la troisième erreur ». */
+const LIAISONS = new Set(['et', 'alors', 'donc', 'mais', 'bon', 'bah', 'ben', 'puis', 'and', 'so']);
+/** Une phrase ne s'arrête pas sur ces mots : elle a été abandonnée. */
+const SUSPENDUS = new Set(['de', 'd', 'du', 'des', 'le', 'la', 'les', 'un', 'une', 'a', 'au', 'et', 'que', 'qui', 'mon', 'ton', 'son', 'ma', 'ce', 'cette', 'pour', 'avec', 'dans', 'sur', 'je', 'parce', 'the', 'of', 'to', 'and']);
+const COUPEE = /(…|\.\.\.|[—–-])["»”')\]]*$/;
+/**
+ * La phrase s'arrête sur deux à quatre mots qu'elle vient de dire, à un mot près (« n'était pas, il n'était pas »).
+ * Plus loin dans la phrase, ce serait aussi « il y a le pain, il y a le vin ».
+ */
+const begaie = (t: string[]) => [2, 3, 4].some((n) => [0, 1].some((trou) => t.length >= 2 * n + trou && t.slice(-n).every((m, k) => m === t[t.length - 2 * n - trou + k])));
 
 export const normaliser = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, '');
 export const estTic = (s: string) => TIC.test(normaliser(s));
@@ -44,39 +54,62 @@ const debutCommun = (a: string[], b: string[]) => { let n = 0; while (n < a.leng
 
 const hesitation = (mots: Mot[], genre: Hesitation['genre']): Hesitation => ({ debut: mots[0]!.debut, fin: mots.at(-1)!.fin, texte: mots.map((m) => m.texte).join(' '), genre });
 
+/**
+ * Ne coupe que sur un signe de trébuchement (phrase suspendue, « euh », bégaiement, « je recommence », prise refaite
+ * à l'identique). Une répétition qui peut être voulue (« Il y a… Il y a… ») est seulement signalée : `a-verifier`.
+ */
 export function hesitationsDuTexte(mots: Mot[]): Hesitation[] {
   const rendues: Hesitation[] = mots.filter((m) => estTic(m.texte)).map((m) => hesitation([m], 'tic'));
-  const groupes = phrases(mots.filter((m) => !estTic(m.texte))).map((g) => ({ mots: g, t: g.map((m) => normaliser(m.texte)) }));
+  const groupes = phrases(mots.filter((m) => !estTic(m.texte))).map((g) => {
+    const t = g.map((m) => normaliser(m.texte));
+    const liaison = t.findIndex((m) => !LIAISONS.has(m));
+    return { mots: g, t, sens: t.slice(Math.max(0, liaison)), orale: REPRISE_ORALE.test(g.map((m) => m.texte.toLowerCase()).join(' ')) };
+  });
+  const ticEntre = (debut: number, fin: number) => mots.some((m) => estTic(m.texte) && m.debut >= debut && m.debut < fin);
   const ratees = new Set<number>();
 
   // La dernière prise gagne : chaque phrase est comparée aux suivantes, et c'est la première qui tombe.
   // Une prise ratée peut s'étaler sur plusieurs phrases (une hésitation au milieu) : on compare tout ce qui
   // va de la phrase i jusqu'à la relance j avec ce qui est dit à partir de j.
   for (let i = 0; i < groupes.length; i++) {
+    let doute = false;
     for (let j = i + 1; j <= i + 4 && j < groupes.length; j++) {
-      if (groupes[j]!.mots[0]!.debut - groupes[j - 1]!.mots.at(-1)!.fin > 30) break;
-      const avant = groupes.slice(i, j).flatMap((g) => g.t), apres = groupes.slice(j, j + 4).flatMap((g) => g.t);
+      const relance = groupes[j]!;
+      const pause = relance.mots[0]!.debut - groupes[j - 1]!.mots.at(-1)!.fin;
+      if (pause > 30) break;
+      const avant = groupes.slice(i, j).flatMap((g) => g.sens), apres = groupes.slice(j, j + 4).flatMap((g) => g.sens);
       const n = avant.length, p = debutCommun(avant, apres);
-      const tronquee = n <= 20 && p >= 2 && (p === n || (p === n - 1 && p >= 3)) && apres.length > n;
-      let redite = false, relancee = p >= 3 && p / n >= 0.5 && n <= 20, fin = j;
-      if (!tronquee && !relancee) {
-        // Redite approximative : phrase contre phrase seulement, en sautant une relance comme « non, je recommence ».
-        const a = groupes[i]!.t, b = groupes[j]!.t, c = communs(a, b);
-        redite = a.length >= 4 && c / a.length >= 0.7 && c / b.length >= 0.45;
-        fin = i + 1;
-      }
-      if (!tronquee && !redite && !relancee) continue;
+      // La dernière phrase de la prise, sans compter « non, je recommence ».
+      const derniere = groupes.slice(i, j).findLast((g) => !g.orale) ?? groupes[i]!;
+      const bout = derniere.mots.at(-1)!.texte;
+      const coupee = COUPEE.test(bout), achevee = !coupee && FIN.test(bout), virgule = /,["»”')\]]*$/.test(bout);
+      const marque = relance.orale || groupes.slice(i + 1, j).some((g) => g.orale);
+      const signe = marque || ticEntre(groupes[i]!.mots[0]!.debut, relance.mots[0]!.debut) || groupes.slice(i, j).some((g) => begaie(g.t)) || (!achevee && SUSPENDUS.has(avant.at(-1)!));
+      // Redite approximative : phrase contre phrase seulement.
+      const a = groupes[i]!.sens, b = relance.sens, c = communs(a, b);
+      const proche = a.length >= 4 && c / a.length >= 0.7 && c / b.length >= 0.45;
+
+      let genre: Hesitation['genre'] | undefined, fin = j;
+      // Deux mots seulement (« And I wonder… ») : il faut en plus un signe.
+      if (n <= 20 && apres.length > n && p === n && (p >= 3 || (p === 2 && signe))) genre = achevee && n >= 5 ? 'reprise' : 'faux-depart';
+      else if (!achevee && n <= 20 && p >= 3 && (signe || (!coupee && !virgule && (p / n >= 0.5 || p === n - 1)))) genre = 'faux-depart';
+      else if (proche && (signe || pause >= 1) && pareils(a.at(-1)!, b.at(-1)!)) { genre = 'reprise'; fin = i + 1; }
+      else if (proche || (p === 2 && n === 2) || (n <= 20 && p >= 3 && p / n >= 0.4)) doute = true;
+      if (!genre) continue;
+
       for (let k = i; k < fin; k++) {
         ratees.add(k);
-        rendues.push(hesitation(groupes[k]!.mots, tronquee ? 'faux-depart' : 'reprise'));
+        rendues.push(hesitation(groupes[k]!.mots, genre));
       }
       // « Non, je recommence » entre les deux prises tombe avec la mauvaise.
       for (let k = fin; k < j; k++) {
-        if (REPRISE_ORALE.test(groupes[k]!.mots.map((m) => m.texte.toLowerCase()).join(' '))) { ratees.add(k); rendues.push(hesitation(groupes[k]!.mots, 'reprise')); }
+        if (groupes[k]!.orale) { ratees.add(k); rendues.push(hesitation(groupes[k]!.mots, 'reprise')); }
       }
       i = j - 1;
+      doute = false;
       break;
     }
+    if (doute) rendues.push(hesitation(groupes[i]!.mots, 'a-verifier'));
   }
 
   // À l'intérieur d'une phrase : « je vais vous, je vais vous montrer », « le le ».
@@ -86,9 +119,12 @@ export function hesitationsDuTexte(mots: Mot[]): Hesitation[] {
       for (let b = a + 1; b <= a + 8 && b < g.t.length; b++) {
         const n = debutCommun(g.t.slice(a, b), g.t.slice(b));
         const ecart = b - a;
-        const repete = (n >= 3 && n >= ecart - 2) || (n === 2 && ecart === 2) || (n === 1 && ecart === 1 && PETITS.has(g.t[a]!));
-        if (!repete) continue;
-        rendues.push(hesitation(g.mots.slice(a, b), 'faux-depart'));
+        // Au mot près ; sinon « il y a le pain, il y a le vin » a la même allure qu'un faux départ.
+        const exact = n === ecart;
+        const presque = !exact && n >= 3 && n >= ecart - 2;
+        if (!presque && !(exact && (ecart > 1 || PETITS.has(g.t[a]!)))) continue;
+        const sur = (exact && (ecart !== 2 || PETITS.has(g.t[a]!))) || SUSPENDUS.has(g.t[b - 1]!) || ticEntre(g.mots[a]!.debut, g.mots[b]!.debut);
+        rendues.push(hesitation(g.mots.slice(a, b), sur ? 'faux-depart' : 'a-verifier'));
         a = b - 1;
         break;
       }
