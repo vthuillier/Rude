@@ -13,13 +13,16 @@ const racine = mkdtempSync(join(tmpdir(), 'rude-verrou-'));
 after(() => rmSync(racine, { recursive: true, force: true }));
 const MODULE = pathToFileURL(join(import.meta.dirname, '../src/noyau/verrou.ts')).href;
 
-/** Un demandeur : note son entrée et sa sortie dans un journal commun. */
-function demandeur(dossier: string, nom: string, duree = 120): ChildProcess {
+/** Un demandeur : note son entrée et sa sortie dans un journal commun. Avec `libere`, il garde le verrou jusqu'au fichier « libere » du dossier. */
+function demandeur(dossier: string, nom: string, duree = 120, libere = false): ChildProcess {
+  const attente = libere
+    ? `for (let i = 0; i < 1200 && !existsSync(${JSON.stringify(join(dossier, 'libere'))}); i++) await new Promise((r) => setTimeout(r, 25));`
+    : `await new Promise((r) => setTimeout(r, ${duree}));`;
   const code = `
-    import { appendFileSync } from 'node:fs';
+    import { appendFileSync, existsSync } from 'node:fs';
     import { avecVerrou } from ${JSON.stringify(MODULE)};
     const noter = (quoi) => appendFileSync(${JSON.stringify(join(dossier, 'journal'))}, quoi + ' ${nom}\\n');
-    await avecVerrou('${nom}', async () => { noter('entre'); await new Promise((r) => setTimeout(r, ${duree})); noter('sort'); },
+    await avecVerrou('${nom}', async () => { noter('entre'); ${attente} noter('sort'); },
       { garderOllama: true, dossier: ${JSON.stringify(dossier)} });
   `;
   return spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, RUDE_SILENCE: '1' } });
@@ -27,14 +30,14 @@ function demandeur(dossier: string, nom: string, duree = 120): ChildProcess {
 const journal = (d: string) => (existsSync(join(d, 'journal')) ? readFileSync(join(d, 'journal'), 'utf8').trim().split('\n') : []);
 const tickets = (d: string) => (existsSync(join(d, 'file')) ? readdirSync(join(d, 'file')) : []);
 async function jusqua(condition: () => boolean) {
-  for (let i = 0; i < 400 && !condition(); i++) await attendre(25);
+  for (let i = 0; i < 1200 && !condition(); i++) await attendre(25);
   assert.ok(condition(), 'délai dépassé');
 }
 const neuf = (nom: string) => { const d = join(racine, nom); mkdirSync(d); return d; };
 
 test('les processus sont servis dans leur ordre d’arrivée, un seul à la fois', async () => {
   const d = neuf('ordre');
-  const premier = demandeur(d, 'p0', 1500);
+  const premier = demandeur(d, 'p0', 0, true);
   await jusqua(() => journal(d).length === 1);
   const noms = ['p1', 'p2', 'p3', 'p4', 'p5'];
   const autres: ChildProcess[] = [];
@@ -42,6 +45,7 @@ test('les processus sont servis dans leur ordre d’arrivée, un seul à la fois
     autres.push(demandeur(d, nom));
     await jusqua(() => tickets(d).length === i + 1); // il est arrivé : le suivant peut partir
   }
+  writeFileSync(join(d, 'libere'), ''); // les cinq tickets sont posés : p0 peut rendre le verrou
   await Promise.all([premier, ...autres].map((p) => once(p, 'close')));
   assert.deepEqual(journal(d), ['p0', ...noms].flatMap((n) => [`entre ${n}`, `sort ${n}`]));
   assert.deepEqual(tickets(d), []);
@@ -102,13 +106,14 @@ test('un ticket sans signe de vie, au pid repris par un autre programme, est ret
 
 test('un demandeur vivant dont le ticket disparaît (veille) le repose et passe une seule fois, après le propriétaire', async () => {
   const d = neuf('veille');
-  const tenant = demandeur(d, 'tenant', 1500);
+  const tenant = demandeur(d, 'tenant', 0, true);
   await jusqua(() => journal(d).length === 1);
   const attend = demandeur(d, 'attend', 20);
   await jusqua(() => tickets(d).length === 1);
   const [ticket] = tickets(d);
   rmSync(join(d, 'file', ticket!));
   await jusqua(() => tickets(d).includes(ticket!));
+  writeFileSync(join(d, 'libere'), '');
   await Promise.all([tenant, attend].map((p) => once(p, 'close')));
   assert.deepEqual(journal(d), ['entre tenant', 'sort tenant', 'entre attend', 'sort attend']);
 });
